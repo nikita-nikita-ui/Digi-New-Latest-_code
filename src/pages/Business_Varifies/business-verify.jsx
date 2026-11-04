@@ -93,7 +93,7 @@ const PendingBusinessTable = () => {
         </span>
       ),
     },
-   
+
     {
       title: "Location",
       key: "location",
@@ -131,7 +131,16 @@ const PendingBusinessTable = () => {
               actionLoading.action === "approve"
             }
             disabled={actionLoading.id === record._id}
-            onClick={() => handleDecision(record._id, "approve")}
+            onClick={() => {
+              Modal.confirm({
+                title: "Approve Business Verification",
+                content: "Are you sure you want to approve this business listing?",
+                okText: "Approve",
+                cancelText: "Cancel",
+                className: "rounded-2xl",
+                onOk: () => handleDecision(record._id, "approve"),
+              });
+            }}
             className="bg-emerald-500 hover:bg-emerald-600 border-transparent text-white font-semibold text-xs rounded-xl shadow-sm transition-all duration-150 h-9 flex items-center justify-center px-4"
           >
             Approve

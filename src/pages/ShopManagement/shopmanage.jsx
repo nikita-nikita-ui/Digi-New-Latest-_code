@@ -103,6 +103,7 @@ const ShopListManagement = () => {
     plus: 0,
     lite: 0,
     free: 0,
+    trial: 0,
     expired: 0,
     pending: 0,
     approved: 0,
@@ -173,8 +174,10 @@ const ShopListManagement = () => {
     };
     loadDropdownData();
   }, []);
+
   const fetchInitialData = useCallback(async () => {
     setLoading(true);
+
     try {
       const response = await getAllShopsForAdmin(
         currentPage,
@@ -186,30 +189,30 @@ const ShopListManagement = () => {
       setTotalPages(response.pagination?.totalPages || 1);
 
       setShopStats({
-        totalShops: response.stats?.totalShops || 0,
-        activeShops: response.stats?.activeShops || 0,
-        pro: response.stats?.pro || 0,
-        plus: response.stats?.plus || 0,
-        lite: response.stats?.lite || 0,
-        free: response.stats?.free || 0,
-        expired: response.stats?.expired || 0,
-        pending: response.stats?.pending || 0,
-        approved: response.stats?.approved || 0,
-        rejected: response.stats?.rejected || 0,
+        totalShops: response.counts?.totalShops || 0,
+        activeShops: response.counts?.approved || 0,
+        pro: response.counts?.proPlus || 0,
+        plus: 0,
+        lite: response.counts?.lite || 0,
+        free: 0,
+        trial: response.counts?.trial || 0,
+        expired: 0,
+        pending: response.counts?.pending || 0,
+        approved: response.counts?.approved || 0,
+        rejected: response.counts?.rejected || 0,
       });
     } catch (err) {
+      console.error("Fetch Shops Error:", err);
       showFeedback("Failed to load data", "error");
     } finally {
       setLoading(false);
     }
-  }, [currentPage, searchTerm, activeFilter]); // Add these dependencies
+  }, [currentPage, searchTerm, activeFilter]);
+
   useEffect(() => {
     fetchInitialData();
   }, [fetchInitialData]);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, activeFilter]);
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     if (name === "userId") {
@@ -616,12 +619,9 @@ const ShopListManagement = () => {
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
         {[
           ["Total Shops", shopStats.totalShops],
-          ["Active Shops", shopStats.activeShops],
-          ["Pro", shopStats.pro],
-          ["Plus", shopStats.plus],
+          ["Pro Plus", shopStats.pro],
+          ["Trial", shopStats.trial],
           ["Lite", shopStats.lite],
-          ["Free", shopStats.free],
-          ["Expired", shopStats.expired],
           ["Pending", shopStats.pending],
           ["Approved", shopStats.approved],
           ["Rejected", shopStats.rejected],
@@ -645,7 +645,7 @@ const ShopListManagement = () => {
               <tr className="bg-slate-50/50 border-b border-slate-100">
                 <th className="p-6 text-[11px] font-black text-slate-500 uppercase tracking-widest w-12">
                   SNo.
-                </th>{" "}
+                </th>
                 {/* Add this */}
                 <th className="p-6 text-[11px] font-black text-slate-500 uppercase tracking-widest">
                   Business Info
@@ -710,20 +710,26 @@ const ShopListManagement = () => {
                         </div>
                       </td>
                       <td className="p-6 text-center">
-                        <StatusBadge status={shop.status} />
-                      </td>
+                        <StatusBadge
+                          status={
+                            Array.isArray(shop.status)
+                              ? shop.status[0]
+                              : shop.status
+                          }
+                        /> </td>
                       <td className="p-6">
                         <div className="flex justify-end items-center gap-1.5 flex-wrap">
-                          {shop.status !== "Approved" && shop.status !== "active" && (
-                            <button
-                              onClick={() => handleAction("approve", shop)}
-                              className="px-2.5 py-1 text-xs font-semibold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-all"
-                              title="Approve Business"
-                            >
-                              Approve
-                            </button>
-                          )}
-                          {shop.status !== "Rejected" && (
+                          {(Array.isArray(shop.status) ? shop.status[0] : shop.status) !== "Approved" &&
+                            (Array.isArray(shop.status) ? shop.status[0] : shop.status) !== "active" && (
+                              <button
+                                onClick={() => handleAction("approve", shop)}
+                                className="px-2.5 py-1 text-xs font-semibold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-all"
+                                title="Approve Business"
+                              >
+                                Approve
+                              </button>
+                            )}
+                          {(Array.isArray(shop.status) ? shop.status[0] : shop.status) !== "Rejected" && (
                             <button
                               onClick={() => handleAction("reject", shop)}
                               className="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-all"
@@ -788,11 +794,10 @@ const ShopListManagement = () => {
                   <button
                     key={pageNum}
                     onClick={() => setCurrentPage(pageNum)}
-                    className={`w-10 h-10 rounded-xl text-xs font-black transition-all border ${
-                      currentPage === pageNum
-                        ? "bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-200"
-                        : "bg-white border-slate-200 text-slate-500 hover:border-indigo-300 hover:text-indigo-600"
-                    }`}
+                    className={`w-10 h-10 rounded-xl text-xs font-black transition-all border ${currentPage === pageNum
+                      ? "bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-200"
+                      : "bg-white border-slate-200 text-slate-500 hover:border-indigo-300 hover:text-indigo-600"
+                      }`}
                   >
                     {pageNum}
                   </button>
@@ -873,15 +878,15 @@ const ShopListManagement = () => {
                             value={
                               formData.userId
                                 ? {
-                                    label:
-                                      users.find(
-                                        (u) => u._id === formData.userId,
-                                      )?.fullName ||
-                                      users.find(
-                                        (u) => u._id === formData.userId,
-                                      )?.name,
-                                    value: formData.userId,
-                                  }
+                                  label:
+                                    users.find(
+                                      (u) => u._id === formData.userId,
+                                    )?.fullName ||
+                                    users.find(
+                                      (u) => u._id === formData.userId,
+                                    )?.name,
+                                  value: formData.userId,
+                                }
                                 : null
                             }
                             onChange={(selected) => {
@@ -965,11 +970,11 @@ const ShopListManagement = () => {
                           value={
                             formData.category
                               ? {
-                                  label: categories.find(
-                                    (c) => c._id === formData.category,
-                                  )?.name,
-                                  value: formData.category,
-                                }
+                                label: categories.find(
+                                  (c) => c._id === formData.category,
+                                )?.name,
+                                value: formData.category,
+                              }
                               : null
                           }
                           onChange={(selected) =>
@@ -1017,9 +1022,9 @@ const ShopListManagement = () => {
                               value={
                                 formData.subCategory
                                   ? {
-                                      label: formData.subCategory,
-                                      value: formData.subCategory,
-                                    }
+                                    label: formData.subCategory,
+                                    value: formData.subCategory,
+                                  }
                                   : null
                               }
                               onChange={(s) =>
@@ -1492,7 +1497,8 @@ const ShopListManagement = () => {
                           </h2>
 
                           <p className="text-indigo-200 font-bold text-[10px] uppercase tracking-widest">
-                            {shopDetail.category?.name ||
+                            {shopDetail.categoryName ||
+                              shopDetail.category?.name ||
                               shopDetail.category ||
                               "Business"}
                           </p>
@@ -1641,7 +1647,10 @@ const ShopListManagement = () => {
                           <DetailItem
                             label="Category"
                             value={
-                              shopDetail.category?.name || shopDetail.category
+                              shopDetail.categoryName ||
+                              shopDetail.category?.name ||
+                              shopDetail.category ||
+                              "N/A"
                             }
                           />
 
