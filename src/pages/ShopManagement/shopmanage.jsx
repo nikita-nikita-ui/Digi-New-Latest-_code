@@ -1657,9 +1657,20 @@ const ShopListManagement = () => {
                           <DetailItem
                             label="Location"
                             value={
-                              shopDetail.location?.address ||
-                              shopDetail.location
+                              typeof shopDetail.location === "string"
+                                ? shopDetail.location
+                                : shopDetail.location?.address || ""
                             }
+                          />
+
+                          <DetailItem
+                            label="Full Address"
+                            value={
+                              shopDetail.address ||
+                              (typeof shopDetail.location === "object" ? shopDetail.location?.address : "") ||
+                              ""
+                            }
+                            fullWidth
                           />
 
                           <DetailItem

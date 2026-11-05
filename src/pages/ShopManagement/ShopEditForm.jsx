@@ -5,16 +5,69 @@ import {
 } from 'lucide-react';
 import { updateBusinessDetailsAPI } from "../../auth/adminLogin";
 import Select from "react-select";
-const ShopEditForm = ({ shopData, users, categories, onClose }) => {
+const ShopEditForm = ({ shopData, users = [], categories = [], onClose }) => {
+    const getId = (value) => {
+        if (value && typeof value === "object") {
+            return String(value._id || value.id || "");
+        }
+        return value == null ? "" : String(value);
+    };
 
-    // ─────────────────────────────────────────────
-    // STATE
-    // ─────────────────────────────────────────────
+    const getText = (value) => {
+        if (value && typeof value === "object") {
+            return value.name || value.title || "";
+        }
+        return value || "";
+    };
+
+    const isMongoId = (value) => /^[a-fA-F0-9]{24}$/.test(String(value || ""));
+
+    // Category API must provide objects containing _id and name.
+    // Never use a category display name (e.g. "Home Services") as its API value.
+    const categoryOptions = (Array.isArray(categories) ? categories : [])
+        .map((cat) => {
+            if (!cat || typeof cat !== "object") return null;
+
+            const id = String(cat._id || cat.id || "");
+            const name = String(cat.name || cat.title || "");
+
+            if (!isMongoId(id) || !name) return null;
+
+            return { label: name, value: id };
+        })
+        .filter(Boolean);
+
+    // Resolve a category from either an API object, an ObjectId string,
+    // or an old category-name string by matching it to the category list.
+    const resolveCategoryId = (category) => {
+        if (category && typeof category === "object") {
+            const id = String(category._id || category.id || "");
+            return isMongoId(id) ? id : "";
+        }
+
+        const raw = String(category || "");
+        if (isMongoId(raw)) return raw;
+
+        const matched = categoryOptions.find(
+            (option) => option.label.toLowerCase() === raw.toLowerCase()
+        );
+
+        return matched?.value || "";
+    };
+
+    const userOptions = (Array.isArray(users) ? users : [])
+        .map((user) => ({
+            label: String(user?.fullName || user?.name || "Unnamed User"),
+            value: String(user?._id || user?.id || ""),
+        }))
+        .filter((option) => option.value);
+
     const [editFormData, setEditFormData] = useState({
         userId: shopData?.userId?._id || shopData?.userId || "",
         businessName: shopData?.businessName || "",
         details: shopData?.details || "",
-        category: shopData?.category || "",
+        category: resolveCategoryId(shopData?.category),
+        subCategory: getText(shopData?.subCategory),
         locationAddress: shopData?.location?.address || "",
         ownerName: shopData?.ownerName || "",
         mobileNumber: shopData?.mobileNumber || "",
@@ -37,6 +90,15 @@ const ShopEditForm = ({ shopData, users, categories, onClose }) => {
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isFetchingGps, setIsFetchingGps] = useState(false);
+
+    useEffect(() => {
+        setEditFormData((prev) => {
+            if (isMongoId(prev.category)) return prev;
+
+            const resolved = resolveCategoryId(shopData?.category);
+            return resolved ? { ...prev, category: resolved } : prev;
+        });
+    }, [categories, shopData?.category]);
 
     // Full-screen modal  →  sirf Update result ke liye
     const [modal, setModal] = useState({ show: false, message: "", type: "success" });
@@ -62,13 +124,9 @@ const ShopEditForm = ({ shopData, users, categories, onClose }) => {
     const showModal = (message, type = "success") => {
         setModal({ show: true, message, type });
 
-        if (type === "success") {
-            // 👇 instantly close + refresh
-            if (onClose) onClose();
-        }
-
         setTimeout(() => {
             setModal({ show: false, message: "", type: "success" });
+            if (type === "success" && onClose) onClose(true);
         }, 1500);
     };
 
@@ -161,6 +219,17 @@ const ShopEditForm = ({ shopData, users, categories, onClose }) => {
     // ─────────────────────────────────────────────
     const handleUpdateSubmit = async (e) => {
         e.preventDefault();
+
+        const categoryId = resolveCategoryId(editFormData.category);
+
+        if (!categoryId) {
+            showModal(
+                "Please select a valid category. Category ID is missing.",
+                "error"
+            );
+            return;
+        }
+
         setIsSubmitting(true);
 
         const fd = new FormData();
@@ -168,16 +237,26 @@ const ShopEditForm = ({ shopData, users, categories, onClose }) => {
         // ── Flat fields ──
         fd.append("businessName", editFormData.businessName);
         fd.append("details", editFormData.details);
-        fd.append("category", editFormData.category);
+        fd.append("category", categoryId);
         fd.append("ownerName", editFormData.ownerName);
+        fd.append("subCategory", editFormData.subCategory);
         fd.append("mobileNumber", editFormData.mobileNumber);
-        fd.append("whatsappNumber", editFormData.whatsappNumber);
+        fd.append("isBlocked", String(Boolean(shopData?.isBlocked)));
 
-        // ── Location object  (backend expects location[type], location[coordinates][0], etc.) ──
-        fd.append("location[type]", "Point");
-        fd.append("location[coordinates][0]", editFormData.longitude);   // lng = index 0
-        fd.append("location[coordinates][1]", editFormData.latitude);    // lat = index 1
-        fd.append("location[address]", editFormData.locationAddress);
+        fd.append("whatsappNumber", editFormData.whatsappNumber);
+      
+
+        fd.append(
+            "location",
+            JSON.stringify({
+                type: "Point",
+                coordinates: [
+                    Number(editFormData.longitude) || 0,
+                    Number(editFormData.latitude) || 0,
+                ],
+                address: editFormData.locationAddress || "",
+            })
+        );
 
         // ── Files ──
         if (formFiles.businessImages.length > 0)
@@ -199,22 +278,19 @@ const ShopEditForm = ({ shopData, users, categories, onClose }) => {
                 const updated = response.data;
 
                 setEditFormData({
-                    userId: updated.userId,
-                    businessName: updated.businessName,
-                    details: updated.details,
-                    category: updated.category,
-                    locationAddress: updated.location?.address,
-                    ownerName: updated.ownerName,
-                    mobileNumber: updated.mobileNumber,
-                    whatsappNumber: updated.whatsappNumber,
-                    latitude: updated.location?.coordinates?.[1],
-                    longitude: updated.location?.coordinates?.[0],
+                    userId: getId(updated.userId),
+                    businessName: updated.businessName || "",
+                    details: updated.details || "",
+                    category: resolveCategoryId(updated.category),
+                    subCategory: getText(updated.subCategory),
+                    locationAddress: updated.location?.address || "",
+                    ownerName: updated.ownerName || "",
+                    mobileNumber: updated.mobileNumber || "",
+                    whatsappNumber: updated.whatsappNumber || "",
+                    latitude: updated.location?.coordinates?.[1] ?? "",
+                    longitude: updated.location?.coordinates?.[0] ?? "",
                 });
-                if (onClose) onClose(true);
                 showModal("Business Updated Successfully!", "success");
-                setTimeout(() => {
-                    if (onClose) onClose(true);
-                }, 1500);
             }
             else {
                 // API returned 200 but success=false
@@ -287,24 +363,19 @@ const ShopEditForm = ({ shopData, users, categories, onClose }) => {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <Select
-                            options={users.map(u => ({
-                                label: u.fullName || u.name,
-                                value: u._id
-                            }))}
-                            value={
-                                editFormData.userId
-                                    ? {
-                                        label: users.find(u => u._id === editFormData.userId)?.fullName || users.find(u => u._id === editFormData.userId)?.name,
-                                        value: editFormData.userId
-                                    }
-                                    : null
-                            }
+                            options={userOptions}
+                            value={userOptions.find(
+                                (option) => option.value === String(editFormData.userId)
+                            ) || null}
                             onChange={(selected) => {
-                                const found = users.find(u => u._id === selected.value);
-                                setEditFormData(prev => ({
+                                if (!selected) return;
+                                const found = (Array.isArray(users) ? users : []).find(
+                                    (user) => String(user?._id || user?.id) === selected.value
+                                );
+                                setEditFormData((prev) => ({
                                     ...prev,
                                     userId: selected.value,
-                                    ownerName: found ? (found.fullName || found.name || "") : ""
+                                    ownerName: found ? (found.fullName || found.name || "") : prev.ownerName,
                                 }));
                             }}
                             placeholder="Choose User"
@@ -339,21 +410,18 @@ const ShopEditForm = ({ shopData, users, categories, onClose }) => {
                         className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold outline-none focus:bg-white"
                     />
                     <Select
-                        options={categories.map(cat => ({
-                            label: cat,
-                            value: cat
-                        }))}
+                        options={categoryOptions}
                         value={
-                            editFormData.category
-                                ? { label: editFormData.category, value: editFormData.category }
-                                : null
+                            categoryOptions.find(
+                                (option) => option.value === String(editFormData.category)
+                            ) || null
                         }
-                        onChange={(selected) =>
-                            setEditFormData(prev => ({
+                        onChange={(selected) => {
+                            setEditFormData((prev) => ({
                                 ...prev,
-                                category: selected.value
-                            }))
-                        }
+                                category: selected?.value || "",
+                            }));
+                        }}
                         placeholder="Select Category"
                         menuPortalTarget={document.body}
                         styles={{
@@ -365,6 +433,14 @@ const ShopEditForm = ({ shopData, users, categories, onClose }) => {
                                 overflowY: "auto"
                             })
                         }}
+                    />
+                    <input
+                        type="text"
+                        name="subCategory"
+                        placeholder="Sub Category"
+                        value={editFormData.subCategory}
+                        onChange={handleInputChange}
+                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold"
                     />
                     <textarea
                         name="details" placeholder="Details..." rows="3" required
