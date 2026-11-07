@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   CheckCircle2,
   XCircle,
@@ -8,6 +8,11 @@ import {
   X,
   Trash2,
   Edit2,
+  ArrowUpLeft,
+  Search,
+  ArrowRight,
+  AlertTriangle,
+  Tag,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
@@ -19,139 +24,100 @@ import {
   deleteSubCategory,
 } from "../../auth/category";
 
-const InlineDeleteConfirmModal = ({
-  isOpen,
-  onClose,
-  onConfirm,
-  selectedItem,
-  subCategoryList,
-}) => {
-  const [targetSub, setTargetSub] = useState("");
+/* ----------------------------- Reusable bits ----------------------------- */
 
-  if (!isOpen) return null;
+const Modal = ({ onClose, children, maxW = "max-w-md" }) => {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 relative animate-in zoom-in-95 duration-200">
-        <h3 className="text-lg font-bold text-slate-900 mb-2">
-          Confirm Delete
-        </h3>
-
-        <p className="text-xs text-slate-500 mb-3">
-          Category:{" "}
-          <span className="font-semibold text-slate-800">
-            {selectedItem?.name}
-          </span>
-        </p>
-
-        <div className="mb-6">
-          <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">
-            Select Sub-Category to Delete
-          </label>
-          <select
-            className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 transition-all duration-300"
-            value={targetSub}
-            onChange={(e) => setTargetSub(e.target.value)}
-          >
-            <option value="">Select Sub-category</option>
-            {subCategoryList.map((sub, idx) => (
-              <option key={idx} value={sub}>
-                {sub}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex gap-3">
-          <button
-            onClick={onClose}
-            className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-2xl text-xs font-bold transition-all"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={() => onConfirm(targetSub)}
-            disabled={!targetSub}
-            className="flex-1 bg-rose-500 hover:bg-rose-600 disabled:bg-slate-200 text-white py-3 rounded-2xl text-xs font-bold transition-all disabled:text-slate-400 disabled:opacity-100"
-          >
-            Delete
-          </button>
-        </div>
+    <div
+      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        className={`bg-white rounded-3xl w-full ${maxW} shadow-2xl border border-slate-100 max-h-[90vh] overflow-hidden flex flex-col`}
+      >
+        {children}
       </div>
     </div>
   );
 };
 
-const SubCategoryShop = () => {
-  const [subCategories, setSubCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [selectedSubCategoryItem, setSelectedSubCategoryItem] = useState(null);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
-  const [selectedSubCategory, setSelectedSubCategory] = useState(null);
-  const [categories, setCategories] = useState([]);
-  const navigate = useNavigate();
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const dropdownRef = useRef(null);
-  const [isNavDropdownOpen, setIsNavDropdownOpen] = useState(false);
-  const navDropdownRef = useRef(null);
-  const [isEditDropdownOpen, setIsEditDropdownOpen] = useState(false);
-  const [isModalDropdownOpen, setIsModalDropdownOpen] = useState(false);
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-  const [selectedCategory, setSelectedCategory] = useState("");
-  const [formData, setFormData] = useState({
-    categoryId: "",
-    subCategory: "",
-  });
+const ModalHeader = ({ icon: Icon, title, subtitle, gradient, onClose }) => (
+  <div className={`${gradient} px-6 py-5 text-white relative flex-shrink-0`}>
+    <button
+      type="button"
+      onClick={onClose}
+      className="absolute top-4 right-4 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 p-1.5 rounded-full transition-colors"
+      aria-label="Close"
+    >
+      <X size={16} />
+    </button>
+    <div className="flex items-center gap-3">
+      <div className="p-2 bg-white/15 rounded-xl">
+        <Icon size={20} />
+      </div>
+      <div>
+        <h3 className="text-lg font-bold">{title}</h3>
+        <p className="text-xs text-white/80 mt-0.5">{subtitle}</p>
+      </div>
+    </div>
+  </div>
+);
 
+const Label = ({ children }) => (
+  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+    {children}
+  </label>
+);
+
+const selectCls =
+  "w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-indigo-500/15 focus:border-indigo-500 transition-all cursor-pointer";
+const inputCls =
+  "w-full px-4 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-4 focus:ring-indigo-500/15 focus:border-indigo-500 transition-all text-sm font-medium placeholder-slate-400";
+
+/* ------------------------------ Main component ----------------------------- */
+
+const SubCategoryShop = () => {
+  const navigate = useNavigate();
+
+  const [categories, setCategories] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [categoryData, setCategoryData] = useState(null); // { _id, name, type, image, status, subCategory[] }
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState("");
+
+  // Add modal
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [addForm, setAddForm] = useState({ categoryId: "", subCategory: "" });
+
+  // Edit modal
+  const [isEditOpen, setIsEditOpen] = useState(false);
   const [editData, setEditData] = useState({
-    categoryId: "",
     oldSubCategory: "",
     newSubCategory: "",
   });
-  const [editSubCategoryTags, setEditSubCategoryTags] = useState([]);
 
-  useEffect(() => {
-    fetchCategories();
-    setLoading(false);
-  }, []);
+  // Delete modal (holds the sub-category name to delete)
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
-  useEffect(() => {
-    if (formData.categoryId) {
-      fetchSubCategories();
-    }
-  }, [formData.categoryId]);
+  // View modal
+  const [isViewOpen, setIsViewOpen] = useState(false);
 
-  const fetchSubCategories = async () => {
-    try {
-      setLoading(true);
-      const response = await getAllSubCategoriesAPI(formData.categoryId);
-      setSubCategories([
-        {
-          _id: formData.categoryId,
-          name: response.categoryName,
-          type: "Business",
-          image: "https://via.placeholder.com/600x400",
-          subCategory: response.subCategories || [],
-          status: true,
-        },
-      ]);
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to load sub-categories");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const subList = categoryData?.subCategory || [];
+
+  const filteredSubs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return subList;
+    return subList.filter((s) => s.toLowerCase().includes(q));
+  }, [subList, search]);
+
+  /* ------------------------------- Data loading ------------------------------ */
 
   const fetchCategories = async () => {
     try {
@@ -162,229 +128,182 @@ const SubCategoryShop = () => {
     }
   };
 
-  const handleView = (item) => {
-    setSelectedSubCategory(item);
-    setIsViewModalOpen(true);
-  };
+ const fetchSubCategories = useCallback(async (categoryId) => {
+  if (!categoryId) return;
+  try {
+    setLoading(true);
+    const response = await getAllSubCategoriesAPI(categoryId);
+    const cat = categories.find((c) => c._id === categoryId);
 
-  const handleDelete = (item) => {
-    setSelectedSubCategoryItem(item);
-    setIsDeleteModalOpen(true);
-  };
-
-  const confirmDelete = async (subCategoryName) => {
-    try {
-      await deleteSubCategory(selectedSubCategoryItem._id, subCategoryName);
-      await fetchSubCategories();
-      setIsDeleteModalOpen(false);
-      setSelectedSubCategoryItem(null);
-      toast.success("Sub-Category Deleted Successfully");
-    } catch (error) {
-      console.log(error);
-      toast.error(error.message || "Failed to Delete Sub-Category");
-    }
-  };
-
-  const handleEdit = (item) => {
-    console.log("item.subCategory →", item.subCategory); // check this in browser console
-    const subs = item.subCategory || [];
-    setEditSubCategoryTags(subs);
-    setEditData({
-      categoryId: item._id,
-      oldSubCategory: subs[0] || "",
-      newSubCategory: subs[0] || "",
+    setCategoryData({
+      _id: categoryId,
+      name: response.categoryName,
+      type: cat?.type || "Business",
+      image: cat?.image || "",
+      subCategory: response.subCategories || [],
+      status: cat?.status ?? true,
     });
-    setIsEditModalOpen(true);
+  } catch (error) {
+    console.error(error);
+    toast.error("Failed to load sub-categories");
+  } finally {
+    setLoading(false);
+  }
+}, [categories]);
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  useEffect(() => {
+  setSearch("");
+  if (selectedCategory) fetchSubCategories(selectedCategory);
+  else setCategoryData(null);
+}, [selectedCategory, fetchSubCategories]);
+
+  /* --------------------------------- Handlers -------------------------------- */
+
+  const openAdd = () => {
+    setAddForm({ categoryId: selectedCategory, subCategory: "" });
+    setIsAddOpen(true);
   };
 
-  const handleInputChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
-  };
-
-  const handleEditChange = (e) => {
-    const { name, value } = e.target;
-    setEditData((prev) => ({
-      ...prev,
-      [name]: value,
-      ...(name === "oldSubCategory" ? { newSubCategory: value } : {}),
-    }));
-  };
-  const handleSubmit = async (e) => {
+  const handleAdd = async (e) => {
     e.preventDefault();
+    const name = addForm.subCategory.trim();
+    if (!addForm.categoryId) return toast.error("Please select a category");
+    if (!name) return toast.error("Please enter a sub-category name");
+    if (
+      addForm.categoryId === selectedCategory &&
+      subList.some((s) => s.toLowerCase() === name.toLowerCase())
+    ) {
+      return toast.error("This sub-category already exists");
+    }
+
     try {
-      const response = await createSubCategory(
-        formData.categoryId,
-        formData.subCategory,
-      );
-      setSubCategories((prev) => [response.data, ...prev]);
-      setIsModalOpen(false);
-      setFormData({
-        categoryId: "",
-        subCategory: "",
-      });
+      setSaving(true);
+      await createSubCategory(addForm.categoryId, name);
+      setIsAddOpen(false);
+      if (addForm.categoryId === selectedCategory) {
+        await fetchSubCategories(selectedCategory);
+      } else {
+        setSelectedCategory(addForm.categoryId); // switch view to the category we added to
+      }
       toast.success("Sub-Category Added Successfully");
     } catch (error) {
       console.log(error);
       toast.error(error.message || "Failed to Add Sub-Category");
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleUpdate = async () => {
+  const openEdit = (sub = "") => {
+    const first = sub || subList[0] || "";
+    setEditData({ oldSubCategory: first, newSubCategory: first });
+    setIsEditOpen(true);
+  };
+
+  const pickEditItem = (sub) =>
+    setEditData({ oldSubCategory: sub, newSubCategory: sub });
+
+  const editNewName = editData.newSubCategory.trim();
+  const editUnchanged = editNewName === editData.oldSubCategory;
+  const editDuplicate =
+    !editUnchanged &&
+    subList.some(
+      (s) =>
+        s !== editData.oldSubCategory &&
+        s.toLowerCase() === editNewName.toLowerCase(),
+    );
+
+  const handleUpdate = async (e) => {
+    e?.preventDefault();
+    if (!editNewName) return toast.error("Please enter the new name");
+    if (editUnchanged) return toast.info("Name is unchanged");
+    if (editDuplicate) return toast.error("This sub-category already exists");
+
     try {
-      const payload = {
-        categoryId: editData.categoryId,
+      setSaving(true);
+      const response = await updateSubCategoryAPI({
+        categoryId: selectedCategory,
         oldSubCategory: editData.oldSubCategory,
-        newSubCategory: editData.newSubCategory,
-      };
-      const response = await updateSubCategoryAPI(payload);
-      fetchSubCategories();
-      setIsEditModalOpen(false);
-      toast.success(response.message || "Sub-Category Updated Successfully");
+        newSubCategory: editNewName,
+      });
+      await fetchSubCategories(selectedCategory);
+      setIsEditOpen(false);
+      toast.success(response?.message || "Sub-Category Updated Successfully");
     } catch (error) {
       console.log(error);
       toast.error(error.message || "Failed to Update Sub-Category");
+    } finally {
+      setSaving(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-slate-50/50 w-full">
-        <div className="flex flex-col items-center gap-4">
-          <div className="relative w-16 h-16">
-            <div className="absolute inset-0 border-4 border-indigo-100 rounded-full"></div>
-            <div className="absolute inset-0 border-4 border-indigo-600 rounded-full border-t-transparent animate-spin"></div>
-          </div>
-          <p className="text-sm font-semibold text-slate-500 animate-pulse">
-            Loading Sub-Categories...
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      setSaving(true);
+      await deleteSubCategory(selectedCategory, deleteTarget);
+      await fetchSubCategories(selectedCategory);
+      setDeleteTarget(null);
+      toast.success("Sub-Category Deleted Successfully");
+    } catch (error) {
+      console.log(error);
+      toast.error(error.message || "Failed to Delete Sub-Category");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /* ---------------------------------- Render --------------------------------- */
 
   return (
     <div className="p-4 md:p-8 bg-slate-50/50 min-h-screen w-full font-sans overflow-x-hidden">
-      <div className="w-full mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 pb-6 border-b border-slate-200/60">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-6 w-full lg:w-auto justify-between lg:justify-start">
+      {/* ------------------------------- Top bar ------------------------------- */}
+      <div className="w-full mb-8 flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 pb-6 border-b border-slate-200/60">
+        <div className="flex flex-col sm:flex-row sm:items-end gap-5 w-full lg:w-auto">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">
               Sub-Categories Management
             </h1>
             <p className="text-slate-500 text-sm mt-1">
-              Browse and construct subcategories mapped with specialized
-              services.
+              Pick a category, then add, rename or remove its sub-categories.
             </p>
           </div>
 
-          <div className="w-full sm:w-64 max-w-full relative" ref={dropdownRef}>
-            <label className="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">
-              Choose Category Name
-            </label>
-            <button
-              type="button"
-              onClick={() => setIsDropdownOpen((prev) => !prev)}
-              className="w-full bg-white border border-slate-200 text-slate-700 rounded-2xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all duration-300 shadow-sm cursor-pointer flex items-center justify-between gap-2"
+          <div className="w-full sm:w-64">
+            <Label>Choose Category</Label>
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className={selectCls}
             >
-              <span className="truncate">
-                {categories.find((c) => c._id === selectedCategory)?.name ||
-                  "Select Category"}
-              </span>
-              <svg
-                className={`w-4 h-4 flex-shrink-0 transition-transform duration-200 ${isDropdownOpen ? "rotate-180" : ""}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-            </button>
-
-            {isDropdownOpen && (
-              <div className="absolute top-full left-0 w-full mt-1 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden max-h-48 overflow-y-auto">
-                <div
-                  onClick={() => {
-                    setSelectedCategory("");
-                    setFormData((prev) => ({ ...prev, categoryId: "" }));
-                    setIsDropdownOpen(false);
-                  }}
-                  className="px-4 py-3 text-sm text-slate-400 hover:bg-slate-50 cursor-pointer"
-                >
-                  Select Category
-                </div>
-                {categories.map((cat) => (
-                  <div
-                    key={cat._id}
-                    onClick={() => {
-                      setSelectedCategory(cat._id);
-                      setFormData((prev) => ({ ...prev, categoryId: cat._id }));
-                      setIsDropdownOpen(false);
-                    }}
-                    className={`px-4 py-3 text-sm font-semibold cursor-pointer hover:bg-indigo-50 hover:text-indigo-700 transition-colors ${
-                      selectedCategory === cat._id
-                        ? "bg-indigo-50 text-indigo-700"
-                        : "text-slate-700"
-                    }`}
-                  >
-                    {cat.name}
-                  </div>
-                ))}
-              </div>
-            )}
+              <option value="">Select a category</option>
+              {categories.map((cat) => (
+                <option key={cat._id} value={cat._id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-          <div className="relative w-full sm:w-40" ref={navDropdownRef}>
-            <button
-              type="button"
-              onClick={() => setIsNavDropdownOpen((prev) => !prev)}
-              className="w-full bg-white border border-slate-200 text-slate-700 rounded-2xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all duration-300 shadow-sm cursor-pointer flex items-center justify-between gap-2"
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+          <div className="w-full sm:w-40">
+            <select
+              value="sub"
+              onChange={(e) => e.target.value === "cat" && navigate("/cat-shop")}
+              className={selectCls}
             >
-              <span>Sub-Category</span>
-              <svg
-                className={`w-4 h-4 flex-shrink-0 transition-transform duration-200 ${isNavDropdownOpen ? "rotate-180" : ""}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-            </button>
-
-            {isNavDropdownOpen && (
-              <div className="absolute top-full left-0 w-full mt-1 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden">
-                <div
-                  onClick={() => {
-                    navigate("/cat-shop");
-                    setIsNavDropdownOpen(false);
-                  }}
-                  className="px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer transition-colors"
-                >
-                  Category
-                </div>
-                <div className="px-4 py-3 text-sm font-semibold bg-indigo-50 text-indigo-700 cursor-pointer">
-                  Sub-Category
-                </div>
-              </div>
-            )}
+              <option value="cat">Category</option>
+              <option value="sub">Sub-Category</option>
+            </select>
           </div>
           <button
-            onClick={() => setIsModalOpen(true)}
-            className="bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white px-5 py-3 rounded-2xl text-sm font-semibold shadow-md shadow-indigo-600/10 hover:shadow-indigo-600/20 transition-all duration-300 flex items-center justify-center gap-2 whitespace-nowrap"
+            onClick={openAdd}
+            className="bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white px-5 py-3 rounded-2xl text-sm font-semibold shadow-md shadow-indigo-600/10 transition-all flex items-center justify-center gap-2 whitespace-nowrap"
           >
             <PlusCircle size={18} />
             Add Sub-Category
@@ -392,440 +311,435 @@ const SubCategoryShop = () => {
         </div>
       </div>
 
-      <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-6">
-        {subCategories.map((item) => (
-          <div
-            key={item._id}
-            className="group bg-white rounded-3xl border border-slate-200/60 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col transform hover:-translate-y-1"
-          >
-            <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden">
-              <img
-                src={item.image}
-                alt={item.name}
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-
-              <div className="absolute top-4 left-4 flex gap-1.5">
-                <span className="bg-white/95 backdrop-blur-md text-slate-800 text-[10px] font-bold px-2.5 py-1.5 rounded-xl uppercase tracking-wider shadow-sm flex items-center gap-1.5 border border-slate-100">
-                  <Layers size={11} className="text-indigo-600" />
-                  {item.type}
-                </span>
-              </div>
-
-              <div className="absolute top-4 right-4">
-                {item.status ? (
-                  <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/50 backdrop-blur-md text-[10px] font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    ACTIVE
-                  </span>
-                ) : (
-                  <span className="bg-rose-50 text-rose-700 border border-rose-200/50 backdrop-blur-md text-[10px] font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                    INACTIVE
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="p-5 flex-1 flex flex-col justify-between">
-              <div className="mb-4">
-                <h2 className="text-lg font-bold text-slate-800 tracking-tight group-hover:text-indigo-600 transition-colors duration-200">
-                  {item.name}
-                </h2>
-
-                <div className="mt-3">
-                  <span className="text-[9px] uppercase text-slate-400 font-extrabold tracking-wider block mb-2">
-                    Subcategories
-                  </span>
-                  <div className="flex flex-wrap gap-1.5 min-h-[32px]">
-                    {item.subCategory && item.subCategory.length > 0 ? (
-                      item.subCategory.map((sub, index) => (
-                        <span
-                          key={index}
-                          className="bg-indigo-50/60 text-indigo-700 text-[10px] font-semibold px-2.5 py-1 rounded-lg border border-indigo-100/30"
-                        >
-                          {sub}
-                        </span>
-                      ))
-                    ) : (
-                      <p className="text-slate-400 text-xs italic">
-                        No sub-items active
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5 pt-4 border-t border-slate-100">
-                <button
-                  onClick={() => handleView(item)}
-                  className="bg-slate-50 hover:bg-slate-100 text-slate-700 py-2 rounded-xl text-xs font-bold transition-all duration-200 flex items-center justify-center gap-1 border border-slate-200/60"
-                >
-                  <Eye size={13} className="text-slate-500" />
-                  View
-                </button>
-
-                <button
-                  className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 py-2 rounded-xl text-xs font-bold transition-all duration-200 flex items-center justify-center gap-1 border border-indigo-100/60"
-                  onClick={() => handleEdit(item)}
-                >
-                  <Edit2 size={13} className="text-indigo-500" /> Edit
-                </button>
-
-                <button
-                  className="bg-rose-50 hover:bg-rose-100 text-rose-700 py-2 rounded-xl text-xs font-bold transition-all duration-200 flex items-center justify-center gap-1 border border-rose-100/60"
-                  onClick={() => handleDelete(item)}
-                >
-                  <Trash2 size={13} className="text-rose-500" /> Delete
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-100 relative max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-200">
-            <div className="bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-5 text-white relative flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="absolute top-4 right-4 text-white/80 hover:text-white transition-colors bg-white/10 hover:bg-white/20 p-1.5 rounded-full"
-              >
-                <X size={16} />
-              </button>
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-white/10 rounded-xl backdrop-blur-sm">
-                  <PlusCircle size={20} className="text-white" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold tracking-wide">
-                    New Sub-Category
-                  </h3>
-                  <p className="text-xs text-indigo-100 mt-0.5">
-                    Map customized sub-categories
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <form
-              onSubmit={handleSubmit}
-              className="p-6 space-y-5 overflow-y-auto max-h-[70vh]"
-            >
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    Category
-                  </label>
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setIsModalDropdownOpen((prev) => !prev)}
-                      className="w-full bg-white border border-slate-200 text-slate-700 rounded-2xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all duration-300 flex items-center justify-between gap-2"
-                    >
-                      <span className="truncate">
-                        {categories.find((c) => c._id === formData.categoryId)
-                          ?.name || "Select Category"}
-                      </span>
-                      <svg
-                        className={`w-4 h-4 flex-shrink-0 transition-transform duration-200 ${isModalDropdownOpen ? "rotate-180" : ""}`}
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M19 9l-7 7-7-7"
-                        />
-                      </svg>
-                    </button>
-
-                    {isModalDropdownOpen && (
-                      <div className="absolute top-full left-0 w-full mt-1 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden max-h-48 overflow-y-auto">
-                        <div
-                          onClick={() => {
-                            setFormData((prev) => ({
-                              ...prev,
-                              categoryId: "",
-                            }));
-                            setIsModalDropdownOpen(false);
-                          }}
-                          className="px-4 py-3 text-sm text-slate-400 hover:bg-slate-50 cursor-pointer"
-                        >
-                          Select Category
-                        </div>
-                        {categories.map((cat) => (
-                          <div
-                            key={cat._id}
-                            onClick={() => {
-                              setFormData((prev) => ({
-                                ...prev,
-                                categoryId: cat._id,
-                              }));
-                              setIsModalDropdownOpen(false);
-                            }}
-                            className={`px-4 py-3 text-sm font-semibold cursor-pointer hover:bg-indigo-50 hover:text-indigo-700 transition-colors ${
-                              formData.categoryId === cat._id
-                                ? "bg-indigo-50 text-indigo-700"
-                                : "text-slate-700"
-                            }`}
-                          >
-                            {cat.name}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    Sub-Category Name
-                  </label>
-                  <input
-                    type="text"
-                    name="subCategory"
-                    value={formData.subCategory}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all text-sm font-medium placeholder-slate-400"
-                    placeholder="Enter sub-category name"
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-xl text-xs font-bold transition-all active:scale-[0.98]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 active:scale-[0.98] text-white py-3 rounded-xl text-xs font-bold shadow-lg shadow-indigo-500/20 hover:shadow-indigo-500/30 transition-all"
-                >
-                  Save Entry
-                </button>
-              </div>
-            </form>
+      {/* -------------------------------- Content ------------------------------- */}
+      {!selectedCategory ? (
+        <div className="flex min-h-[45vh] items-center justify-center">
+          <div className="flex items-center gap-3 rounded-2xl border border-indigo-100 bg-white px-5 py-4 text-sm font-semibold text-slate-700 shadow-lg shadow-indigo-100/50">
+            <ArrowUpLeft
+              size={24}
+              className="shrink-0 text-indigo-900 animate-bounce"
+              aria-hidden="true"
+            />
+            <span>Please select a category to view sub-categories.</span>
           </div>
         </div>
-      )}
-
-      {isEditModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-100 relative max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-200">
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-5 text-white relative flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsEditModalOpen(false)}
-                className="absolute top-4 right-4 text-white/80 hover:text-white transition-colors bg-white/10 hover:bg-white/20 p-1.5 rounded-full"
-              >
-                <X size={16} />
-              </button>
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-white/10 rounded-xl backdrop-blur-sm">
-                  <Edit2 size={20} className="text-white" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold tracking-wide">
-                    Edit Sub-Category
-                  </h3>
-                  <p className="text-xs text-blue-100 mt-0.5">
-                    Alter mappings, types, or visual tags
-                  </p>
-                </div>
-              </div>
+      ) : loading && !categoryData ? (
+        <div className="flex min-h-[45vh] items-center justify-center">
+          <div className="flex flex-col items-center gap-4">
+            <div className="relative w-14 h-14">
+              <div className="absolute inset-0 border-4 border-indigo-100 rounded-full" />
+              <div className="absolute inset-0 border-4 border-indigo-600 rounded-full border-t-transparent animate-spin" />
             </div>
-
-            <div className="p-6 space-y-5 overflow-y-auto">
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    Old Sub-Category
-                  </label>
-                  // WITH THIS:
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setIsEditDropdownOpen((prev) => !prev)}
-                      className="w-full bg-white border border-slate-200 text-slate-700 rounded-2xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all duration-300 flex items-center justify-between gap-2"
-                    >
-                      <span className="truncate">
-                        {editData.oldSubCategory || "Select Sub-Category"}
-                      </span>
-                      <svg
-                        className={`w-4 h-4 flex-shrink-0 transition-transform duration-200 ${isEditDropdownOpen ? "rotate-180" : ""}`}
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M19 9l-7 7-7-7"
-                        />
-                      </svg>
-                    </button>
-
-                    {isEditDropdownOpen && (
-                      <div className="absolute top-full left-0 w-full mt-1 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden max-h-48 overflow-y-auto">
-                        {editSubCategoryTags.map((sub, index) => (
-                          <div
-                            key={index}
-                            onClick={() => {
-                              setEditData((prev) => ({
-                                ...prev,
-                                oldSubCategory: sub,
-                                newSubCategory: sub,
-                              }));
-                              setIsEditDropdownOpen(false);
-                            }}
-                            className={`px-4 py-3 text-sm font-semibold cursor-pointer hover:bg-blue-50 hover:text-blue-700 transition-colors ${
-                              editData.oldSubCategory === sub
-                                ? "bg-blue-50 text-blue-700"
-                                : "text-slate-700"
-                            }`}
-                          >
-                            {sub}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    New Sub-Category
-                  </label>
-                  <input
-                    type="text"
-                    name="newSubCategory"
-                    value={editData.newSubCategory}
-                    onChange={handleEditChange}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-sm font-medium placeholder-slate-400"
-                    placeholder="Enter new sub-category name"
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsEditModalOpen(false)}
-                  className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-xl text-xs font-bold transition-all active:scale-[0.98]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleUpdate}
-                  className="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-[0.98] text-white py-3 rounded-xl text-xs font-bold shadow-lg shadow-blue-500/20 hover:shadow-blue-500/30 transition-all"
-                >
-                  Update
-                </button>
-              </div>
-            </div>
+            <p className="text-sm font-semibold text-slate-500 animate-pulse">
+              Loading Sub-Categories...
+            </p>
           </div>
         </div>
-      )}
-
-      {isViewModalOpen && selectedSubCategory && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-100 relative animate-in zoom-in-95 duration-200">
-            <button
-              onClick={() => setIsViewModalOpen(false)}
-              className="absolute top-4 right-4 text-slate-800 hover:text-black transition-colors bg-white/95 backdrop-blur-md p-2 rounded-full shadow-md z-10"
-            >
-              <X size={16} />
-            </button>
-
-            <div className="relative aspect-[16/10] bg-slate-100">
-              <img
-                src={selectedSubCategory.image}
-                alt={selectedSubCategory.name}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/10 to-transparent flex items-end p-6">
-                <div>
-                  <span className="text-[9px] bg-indigo-600 text-white font-extrabold px-2.5 py-1 rounded-lg uppercase tracking-wider mb-2 inline-block shadow-sm">
-                    {selectedSubCategory.type}
-                  </span>
-                  <h2 className="text-xl font-bold text-white tracking-tight">
-                    {selectedSubCategory.name}
-                  </h2>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-6 space-y-5">
-              <div className="flex items-center justify-between py-2 border-b border-slate-100">
-                <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">
-                  Status
-                </span>
-                {selectedSubCategory.status ? (
-                  <span className="text-xs font-bold text-emerald-600 flex items-center gap-1.5">
-                    <CheckCircle2 size={14} className="text-emerald-500" />{" "}
-                    Active
-                  </span>
-                ) : (
-                  <span className="text-xs font-bold text-rose-600 flex items-center gap-1.5">
-                    <XCircle size={14} className="text-rose-500" /> Inactive
-                  </span>
-                )}
-              </div>
-
+      ) : categoryData ? (
+        <div
+          className={`w-full max-w-4xl mx-auto bg-white rounded-3xl border border-slate-200/60 shadow-sm overflow-hidden transition-opacity ${loading ? "opacity-60" : "opacity-100"}`}
+        >
+          {/* Category banner */}
+          <div className="relative h-32 bg-slate-100 overflow-hidden">
+            <img
+              src={categoryData.image}
+              alt={categoryData.name}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-900/20 to-transparent" />
+            <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-3">
               <div>
-                <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider block mb-3">
-                  Mapped Tags & Subcategories
+                <span className="bg-white/95 text-slate-800 text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase tracking-wider inline-flex items-center gap-1.5">
+                  <Layers size={11} className="text-indigo-600" />
+                  {categoryData.type}
                 </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedSubCategory.subCategory?.length > 0 ? (
-                    selectedSubCategory.subCategory.map((sub, index) => (
+                <h2 className="text-xl font-bold text-white mt-2">
+                  {categoryData.name}
+                </h2>
+              </div>
+              <span
+                className={`text-[10px] font-bold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 ${categoryData.status ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${categoryData.status ? "bg-emerald-500" : "bg-rose-500"}`}
+                />
+                {categoryData.status ? "ACTIVE" : "INACTIVE"}
+              </span>
+            </div>
+          </div>
+
+          {/* Toolbar */}
+          <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-extrabold text-slate-700 uppercase tracking-wider">
+                Sub-Categories
+              </h3>
+              <span className="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full text-xs font-bold">
+                {subList.length}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              {subList.length > 0 && (
+                <div className="relative flex-1 sm:w-56">
+                  <Search
+                    size={15}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search sub-category"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/15 focus:border-indigo-500"
+                  />
+                </div>
+              )}
+              <button
+                onClick={() => setIsViewOpen(true)}
+                className="bg-slate-50 hover:bg-slate-100 text-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-1.5 transition-colors"
+              >
+                <Eye size={14} /> View
+              </button>
+              {subList.length > 0 && (
+                <button
+                  onClick={() => openEdit()}
+                  className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3.5 py-2.5 rounded-xl text-xs font-bold border border-indigo-100 flex items-center gap-1.5 transition-colors"
+                >
+                  <Edit2 size={14} /> Edit
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* List */}
+          <div className="p-5">
+            {subList.length === 0 ? (
+              <div className="py-12 flex flex-col items-center text-center gap-3">
+                <div className="p-4 rounded-full bg-indigo-50 text-indigo-500">
+                  <Tag size={26} />
+                </div>
+                <p className="font-bold text-slate-700">
+                  No sub-categories yet
+                </p>
+                <p className="text-sm text-slate-400">
+                  Add the first sub-category for {categoryData.name}.
+                </p>
+                <button
+                  onClick={openAdd}
+                  className="mt-1 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2"
+                >
+                  <PlusCircle size={16} /> Add Sub-Category
+                </button>
+              </div>
+            ) : filteredSubs.length === 0 ? (
+              <p className="py-10 text-center text-sm text-slate-400">
+                No sub-category matches “{search}”.
+              </p>
+            ) : (
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {filteredSubs.map((sub, index) => (
+                  <li
+                    key={`${sub}-${index}`}
+                    className="group flex items-center justify-between gap-3 bg-slate-50/70 hover:bg-indigo-50/60 border border-slate-200/70 hover:border-indigo-200 rounded-2xl px-4 py-3 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-8 h-8 shrink-0 rounded-xl bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">
+                        {index + 1}
+                      </span>
                       <span
-                        key={index}
-                        className="bg-indigo-50 text-indigo-700 text-xs font-bold px-3 py-1.5 rounded-xl border border-indigo-100"
+                        className="text-sm font-semibold text-slate-800 truncate"
+                        title={sub}
                       >
                         {sub}
                       </span>
-                    ))
-                  ) : (
-                    <span className="text-xs italic text-slate-400">
-                      No subcategories listed
-                    </span>
-                  )}
-                </div>
-              </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        onClick={() => openEdit(sub)}
+                        title="Rename"
+                        className="p-2 rounded-lg bg-white border border-slate-200 text-indigo-600 hover:bg-indigo-50 hover:border-indigo-200 transition-colors"
+                      >
+                        <Edit2 size={14} />
+                      </button>
+                      <button
+                        onClick={() => setDeleteTarget(sub)}
+                        title="Delete"
+                        className="p-2 rounded-lg bg-white border border-slate-200 text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      ) : null}
 
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsViewModalOpen(false)}
-                  className="w-full bg-slate-900 hover:bg-slate-800 text-white py-3 rounded-xl text-xs font-bold transition-all duration-200"
-                >
-                  Close View
-                </button>
+      {/* ------------------------------ Add modal ------------------------------ */}
+      {isAddOpen && (
+        <Modal onClose={() => setIsAddOpen(false)}>
+          <ModalHeader
+            icon={PlusCircle}
+            title="New Sub-Category"
+            subtitle="Add a sub-category under a category"
+            gradient="bg-gradient-to-r from-indigo-600 to-violet-600"
+            onClose={() => setIsAddOpen(false)}
+          />
+          <form onSubmit={handleAdd} className="p-6 space-y-5 overflow-y-auto">
+            <div>
+              <Label>Category</Label>
+              <select
+                value={addForm.categoryId}
+                onChange={(e) =>
+                  setAddForm((p) => ({ ...p, categoryId: e.target.value }))
+                }
+                className={selectCls}
+              >
+                <option value="">Select Category</option>
+                {categories.map((cat) => (
+                  <option key={cat._id} value={cat._id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label>Sub-Category Name</Label>
+              <input
+                type="text"
+                autoFocus
+                value={addForm.subCategory}
+                onChange={(e) =>
+                  setAddForm((p) => ({ ...p, subCategory: e.target.value }))
+                }
+                className={inputCls}
+                placeholder="e.g. Plumbing"
+              />
+            </div>
+            <div className="flex gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setIsAddOpen(false)}
+                className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-xl text-sm font-bold transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="flex-1 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 disabled:opacity-60 text-white py-3 rounded-xl text-sm font-bold shadow-lg shadow-indigo-500/20 transition-all"
+              >
+                {saving ? "Saving..." : "Save"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* ------------------------------ Edit modal ----------------------------- */}
+      {isEditOpen && (
+        <Modal onClose={() => setIsEditOpen(false)} maxW="max-w-lg">
+          <ModalHeader
+            icon={Edit2}
+            title="Rename Sub-Category"
+            subtitle={`In ${categoryData?.name || "category"}`}
+            gradient="bg-gradient-to-r from-blue-600 to-indigo-600"
+            onClose={() => setIsEditOpen(false)}
+          />
+          <form
+            onSubmit={handleUpdate}
+            className="p-6 space-y-6 overflow-y-auto"
+          >
+            {/* Step 1 */}
+            <div>
+              <Label>Step 1 · Select the one to rename</Label>
+              <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-1">
+                {subList.map((sub, i) => {
+                  const active = editData.oldSubCategory === sub;
+                  return (
+                    <button
+                      type="button"
+                      key={`${sub}-${i}`}
+                      onClick={() => pickEditItem(sub)}
+                      className={`px-3.5 py-2 rounded-xl text-sm font-semibold border transition-all ${active ? "bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-500/20" : "bg-white text-slate-700 border-slate-200 hover:border-blue-300 hover:bg-blue-50"}`}
+                    >
+                      {sub}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Step 2 */}
+            <div>
+              <Label>Step 2 · Type the new name</Label>
+              <input
+                type="text"
+                autoFocus
+                value={editData.newSubCategory}
+                onChange={(e) =>
+                  setEditData((p) => ({ ...p, newSubCategory: e.target.value }))
+                }
+                className={inputCls}
+                placeholder="Enter new sub-category name"
+              />
+              {editDuplicate && (
+                <p className="text-xs text-rose-600 font-semibold mt-1.5">
+                  This name already exists in this category.
+                </p>
+              )}
+            </div>
+
+            {/* Preview */}
+            <div className="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm">
+              <span className="font-semibold text-slate-500 line-through truncate">
+                {editData.oldSubCategory || "—"}
+              </span>
+              <ArrowRight size={16} className="text-slate-400 shrink-0" />
+              <span className="font-bold text-blue-700 truncate">
+                {editNewName || "—"}
+              </span>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setIsEditOpen(false)}
+                className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-xl text-sm font-bold transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  saving ||
+                  !editData.oldSubCategory ||
+                  !editNewName ||
+                  editUnchanged ||
+                  editDuplicate
+                }
+                className="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 text-white py-3 rounded-xl text-sm font-bold transition-all"
+              >
+                {saving ? "Updating..." : "Update"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* ----------------------------- Delete modal ---------------------------- */}
+      {deleteTarget && (
+        <Modal onClose={() => setDeleteTarget(null)}>
+          <div className="p-8 text-center">
+            <div className="mx-auto w-14 h-14 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center mb-4">
+              <AlertTriangle size={26} />
+            </div>
+            <h3 className="text-xl font-bold text-slate-900">
+              Delete sub-category?
+            </h3>
+            <p className="text-sm text-slate-500 mt-2">
+              <span className="font-bold text-slate-800">“{deleteTarget}”</span>{" "}
+              will be removed from{" "}
+              <span className="font-semibold text-slate-700">
+                {categoryData?.name}
+              </span>
+              . This cannot be undone.
+            </p>
+            <div className="flex gap-3 mt-7">
+              <button
+                onClick={() => setDeleteTarget(null)}
+                className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-xl text-sm font-bold transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmDelete}
+                disabled={saving}
+                className="flex-1 bg-rose-500 hover:bg-rose-600 disabled:opacity-60 text-white py-3 rounded-xl text-sm font-bold transition-all"
+              >
+                {saving ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* ------------------------------ View modal ----------------------------- */}
+      {isViewOpen && categoryData && (
+        <Modal onClose={() => setIsViewOpen(false)}>
+          <button
+            onClick={() => setIsViewOpen(false)}
+            className="absolute top-4 right-4 text-slate-800 bg-white/95 p-2 rounded-full shadow-md z-10"
+            aria-label="Close"
+          >
+            <X size={16} />
+          </button>
+          <div className="relative aspect-[16/8] bg-slate-100 shrink-0">
+            <img
+              src={categoryData.image}
+              alt={categoryData.name}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/10 to-transparent flex items-end p-6">
+              <div>
+                <span className="text-[9px] bg-indigo-600 text-white font-extrabold px-2.5 py-1 rounded-lg uppercase tracking-wider mb-2 inline-block">
+                  {categoryData.type}
+                </span>
+                <h2 className="text-xl font-bold text-white">
+                  {categoryData.name}
+                </h2>
               </div>
             </div>
           </div>
-        </div>
+          <div className="p-6 space-y-5 overflow-y-auto">
+            <div className="flex items-center justify-between py-2 border-b border-slate-100">
+              <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">
+                Status
+              </span>
+              {categoryData.status ? (
+                <span className="text-xs font-bold text-emerald-600 flex items-center gap-1.5">
+                  <CheckCircle2 size={14} /> Active
+                </span>
+              ) : (
+                <span className="text-xs font-bold text-rose-600 flex items-center gap-1.5">
+                  <XCircle size={14} /> Inactive
+                </span>
+              )}
+            </div>
+            <div>
+              <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider block mb-3">
+                Sub-Categories ({subList.length})
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {subList.length > 0 ? (
+                  subList.map((sub, i) => (
+                    <span
+                      key={i}
+                      className="bg-indigo-50 text-indigo-700 text-xs font-bold px-3 py-1.5 rounded-xl border border-indigo-100"
+                    >
+                      {sub}
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-xs italic text-slate-400">
+                    No subcategories listed
+                  </span>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsViewOpen(false)}
+              className="w-full bg-slate-900 hover:bg-slate-800 text-white py-3 rounded-xl text-sm font-bold transition-all"
+            >
+              Close
+            </button>
+          </div>
+        </Modal>
       )}
-
-      <InlineDeleteConfirmModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        onConfirm={confirmDelete}
-        selectedItem={selectedSubCategoryItem}
-        subCategoryList={selectedSubCategoryItem?.subCategory || []}
-      />
     </div>
   );
 };

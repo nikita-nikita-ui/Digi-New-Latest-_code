@@ -40,7 +40,7 @@ function JobSubcategory() {
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [selectedParentFilter, setSelectedParentFilter] = useState("ALL");
-  const [jobTypeFilter, setJobTypeFilter] = useState("ALL");
+  const [jobTypeFilter, setJobTypeFilter] = useState("LOCAL_JOB");
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -52,23 +52,8 @@ function JobSubcategory() {
   const fetchParentCategories = async () => {
     setLoading(true);
     try {
-      let combined = [];
-      if (jobTypeFilter === "ALL") {
-        const [fullTimeRes, partTimeRes, localRes] = await Promise.all([
-          getCategoriesByType("FULL_TIME_JOB"),
-          getCategoriesByType("PART_TIME_JOB"),
-          getCategoriesByType("LOCAL_JOB"),
-        ]);
-
-        const fullTimeData = fullTimeRes?.success ? fullTimeRes.data : [];
-        const partTimeData = partTimeRes?.success ? partTimeRes.data : [];
-        const localData = localRes?.success ? localRes.data : [];
-
-        combined = [...fullTimeData, ...partTimeData, ...localData];
-      } else {
-        const response = await getCategoriesByType(jobTypeFilter);
-        combined = response?.success ? response.data : [];
-      }
+      const response = await getCategoriesByType(jobTypeFilter);
+      const combined = response?.success ? response.data : [];
 
       setParentCategories(combined);
       extractSubCategories(combined);
@@ -78,7 +63,6 @@ function JobSubcategory() {
       setLoading(false);
     }
   };
-
   const extractSubCategories = (categories) => {
     const list = [];
     categories.forEach((cat) => {
@@ -284,7 +268,7 @@ function JobSubcategory() {
       render: (text, record) => (
         <div className="flex flex-col">
           <span className="font-semibold text-slate-700 text-sm">{text}</span>
-          <span className="text-[10px] text-slate-400 font-bold uppercase">
+          <span className="text-[12px] text-red-900 font-bold uppercase">
             {record.parentCategoryType?.replace("_", " ")}
           </span>
         </div>
@@ -314,14 +298,20 @@ function JobSubcategory() {
       width: "25%",
       render: (_, record) => (
         <Space size="middle">
-          <Tooltip title="Add Sub-category to this Parent">
+          <Tooltip title={`Add a sub-category under ${record.parentCategoryName}`}>
             <Button
-              type="text"
-              shape="circle"
-              className="hover:bg-emerald-50 transition-colors"
-              icon={<PlusOutlined style={{ color: "#1d0331" }} />}
+              type="primary"
+              icon={<PlusOutlined />}
               onClick={() => handleAddSubCategoryInline(record)}
-            />
+              className="!bg-emerald-50 hover:!bg-emerald-100 
+           !text-emerald-700 !border !border-emerald-200
+           !rounded-lg !h-9 !px-3 !font-semibold
+           !text-xs !shadow-none
+           hover:!border-emerald-300
+           transition-all duration-300"
+            >
+              Add Sub-category
+            </Button>
           </Tooltip>
 
           <Tooltip title="Edit Sub-category">
@@ -414,29 +404,36 @@ function JobSubcategory() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">
+            <div className="flex items-center gap-3">
+              <span className="whitespace-nowrap text-sm font-extrabold uppercase tracking-wide text-slate-700">
                 Job Type:
               </span>
+
               <Select
                 value={jobTypeFilter}
                 onChange={(value) => {
                   setJobTypeFilter(value);
                   setSelectedParentFilter("ALL");
                 }}
-                className="w-full sm:w-[180px]"
                 size="large"
-                dropdownStyle={{ borderRadius: "12px", padding: "4px" }}
+                className="w-full sm:w-[180px]"
+                classNames={{
+                  selector:
+                    "!h-11 !rounded-xl !border !border-slate-300 !bg-slate-50 !shadow-sm hover:!border-slate-500",
+                  selectionItem: "!font-bold !text-slate-800 !text-sm",
+                  popup: {
+                    root: "!rounded-xl !p-1",
+                  },
+                }}
               >
-                <Option value="ALL">All Types</Option>
-                <Option value="LOCAL_JOB">Local Job</Option>
+                <Option value="LOCAL_JOB">Local Task</Option>
                 <Option value="PART_TIME_JOB">Part Time Job</Option>
                 <Option value="FULL_TIME_JOB">Full Time Job</Option>
               </Select>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">
+              <span className="text-xs font-bold text-slate-900 uppercase tracking-wider whitespace-nowrap">
                 Parent Category:
               </span>
               <Select
@@ -444,7 +441,14 @@ function JobSubcategory() {
                 onChange={(value) => setSelectedParentFilter(value)}
                 className="w-full sm:w-[180px]"
                 size="large"
-                dropdownStyle={{ borderRadius: "12px", padding: "4px" }}
+                classNames={{
+                  selector:
+                    "!h-11 !rounded-xl !border !border-slate-300 !bg-slate-50 !shadow-sm hover:!border-slate-500",
+                  selectionItem: "!font-bold !text-slate-800 !text-sm",
+                  popup: {
+                    root: "!rounded-xl !p-1",
+                  },
+                }}
               >
                 <Option value="ALL">All Categories</Option>
                 {parentCategories.map((cat) => (

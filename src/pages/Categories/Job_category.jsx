@@ -29,7 +29,7 @@ import {
   AppstoreOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
-  CameraOutlined,
+  CameraOutlined, DownOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import {
@@ -62,7 +62,7 @@ const jobTypes = [
   },
   {
     value: "LOCAL_JOB",
-    label: "Local Job",
+    label: "Local Task",
     icon: <EnvironmentOutlined />,
     color: "#10b981",
     bg: "#ecfdf5",
@@ -487,12 +487,33 @@ function Job_category() {
               <Select
                 value={currentView}
                 onChange={(val) => setCurrentView(val)}
-                className="w-48"
+                className="w-48 font-bold [&_.ant-select-arrow]:!text-violet-500"
                 size="large"
-                dropdownStyle={{ borderRadius: "12px" }}
+                classNames={{
+                  selector:
+                    "!h-12 !rounded-xl !bg-violet-50 !border-2 !border-violet-300 !shadow-sm hover:!border-violet-500",
+                  selectionItem:
+                    "!font-extrabold !text-violet-900 !text-base",
+                  popup: {
+                    root: "!rounded-xl !p-2",
+                  },
+                }}
+                dropdownStyle={{
+                  borderRadius: "12px",
+                  padding: "6px",
+                }}
               >
-                <Option value="CATEGORIES">Categories</Option>
-                <Option value="SUB_CATEGORIES">Sub-categories</Option>
+                <Option value="CATEGORIES">
+                  <span className="font-extrabold text-slate-900 text-sm">
+                    Categories
+                  </span>
+                </Option>
+
+                <Option value="SUB_CATEGORIES">
+                  <span className="font-extrabold text-slate-900 text-sm">
+                    Sub-categories
+                  </span>
+                </Option>
               </Select>
             </div>
           </div>
@@ -913,7 +934,7 @@ function Job_category() {
                       Sub Categories
                     </span>
                     {viewingData.subCategory &&
-                    viewingData.subCategory.length > 0 ? (
+                      viewingData.subCategory.length > 0 ? (
                       <div className="flex flex-wrap gap-1 max-w-[320px]">
                         {viewingData.subCategory.map((sub, idx) => (
                           <Tag
