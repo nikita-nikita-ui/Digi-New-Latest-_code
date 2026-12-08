@@ -650,6 +650,9 @@ const ShopListManagement = () => {
                 <th className="p-6 text-[11px] font-black text-slate-500 uppercase tracking-widest">
                   Business Info
                 </th>
+                <th className="p-6 text-[11px] font-black text-slate-500 uppercase tracking-widest text-center">
+                  Plan Type
+                </th>
                 <th className="p-6 text-[11px] font-black text-slate-500 uppercase tracking-widest">
                   Owner Contact
                 </th>
@@ -664,13 +667,13 @@ const ShopListManagement = () => {
             <tbody className="divide-y divide-slate-50">
               {loading ? (
                 <tr>
-                  <td colSpan="5" className="p-24 text-center">
+                  <td colSpan="6" className="p-24 text-center">
                     ...
                   </td>
                 </tr>
               ) : filteredShops.length === 0 ? (
                 <tr>
-                  <td colSpan="5" className="p-24 text-center">
+                  <td colSpan="6" className="p-24 text-center">
                     ...
                   </td>
                 </tr>
@@ -699,6 +702,13 @@ const ShopListManagement = () => {
                             {shop.location?.address || shop.address || "N/A"}
                           </span>{" "}
                         </div>
+                      </td>
+                      <td className="p-6 text-center">
+                        <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase bg-blue-50 text-blue-600 border border-blue-200">
+                          {shop.subscription?.planType?.toLowerCase() === "trial"
+                            ? "Free"
+                            : shop.subscription?.planType || "N/A"}
+                        </span>
                       </td>
                       <td className="p-6">
                         <div className="text-sm font-bold text-slate-700">
@@ -1507,7 +1517,7 @@ const ShopListManagement = () => {
                     </div>
 
 
-                   
+
 
                     {/* ================= CORE INFORMATION ================= */}
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

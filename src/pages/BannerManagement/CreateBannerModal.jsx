@@ -7,7 +7,9 @@ const CreateBannerModal = ({ isOpen, onClose, onSave }) => {
   const fileInputRef = useRef(null);
   const [imageFile, setImageFile] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [isBannerTypeOpen, setIsBannerTypeOpen] = useState(false);
 
+  const bannerTypes = ["FIRST", "SECOND", "THIRD", "FOURTH", "FIFTH"];
   const [formData, setFormData] = useState({
     name: "",
     bannerType: "",
@@ -141,28 +143,72 @@ const CreateBannerModal = ({ isOpen, onClose, onSave }) => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="relative">
-              <div className="w-full">
+              <div className="relative w-full">
                 <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2.5">
                   Banner Type*
                 </label>
 
-                <select
-                  value={formData.bannerType}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      bannerType: e.target.value,
-                    })
-                  }
-                  className="w-full bg-slate-50 border border-slate-200 text-slate-600 rounded-xl px-4 py-3 text-xs"
+                {/* Dropdown Button */}
+                <button
+                  type="button"
+                  onClick={() => setIsBannerTypeOpen(!isBannerTypeOpen)}
+                  className="w-full flex items-center justify-between bg-slate-50 border border-slate-200 text-slate-600 rounded-xl px-4 py-3 text-xs font-medium hover:border-indigo-400 transition-all"
                 >
-                  <option value="">Select Banner Type</option>
-                  <option value="FIRST">FIRST</option>
-                  <option value="SECOND">SECOND</option>
-                  <option value="THIRD">THIRD</option>
-                  <option value="FOURTH">FOURTH</option>
-                  <option value="FIFTH">FIFTH</option>
-                </select>
+                  <span>
+                    {formData.bannerType || "Select Banner Type"}
+                  </span>
+
+                  <svg
+                    className={`w-4 h-4 transition-transform duration-200 ${isBannerTypeOpen ? "rotate-180" : ""
+                      }`}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                      d="m6 9 6 6 6-6"
+                    />
+                  </svg>
+                </button>
+
+                {/* Custom Dropdown Options */}
+                {isBannerTypeOpen && (
+                  <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 shadow-xl rounded-lg z-50 overflow-hidden">
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData({ ...formData, bannerType: "" });
+                        setIsBannerTypeOpen(false);
+                      }}
+                      className="w-full text-left px-3 py-2 text-[11px] text-white bg-blue-600 font-semibold"
+                    >
+                      Select Banner Type
+                    </button>
+
+                    <div className="max-h-32 overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-slate-400 scrollbar-track-slate-100">
+                      {bannerTypes.map((type) => (
+                        <button
+                          key={type}
+                          type="button"
+                          onClick={() => {
+                            setFormData({ ...formData, bannerType: type });
+                            setIsBannerTypeOpen(false);
+                          }}
+                          className={`w-full text-left px-3 py-2 text-[11px] transition-colors ${formData.bannerType === type
+                              ? "bg-blue-600 text-white font-semibold"
+                              : "text-slate-600 hover:bg-blue-600 hover:text-white"
+                            }`}
+                        >
+                          {type}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

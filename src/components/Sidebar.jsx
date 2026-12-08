@@ -74,11 +74,11 @@ const menuItems = [
       { label: " Coupon", route: "/coupon" },
     ],
   },
-  {
-    label: "Business verifies",
-    icon: BarChart,
-    route: "/business",
-  },
+  // {
+  //   label: "Business verifies",
+  //   icon: BarChart,
+  //   route: "/business",
+  // },
   {
     label: "Categories",
     icon: Layers,
@@ -98,11 +98,11 @@ const menuItems = [
     icon: Image,
     route: "/banner-management",
   },
-  {
-    label: "Settings",
-    icon: Settings,
-    route: "/systemsetting",
-  },
+  // {
+  //   label: "Settings",
+  //   icon: Settings,
+  //   route: "/systemsetting",
+  // },
 ];
 
 const Sidebar=({ sidebarOpen, closeSidebar })=> {

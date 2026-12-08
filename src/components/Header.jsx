@@ -1,21 +1,47 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Menu, Bell, User, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import defaulting from "../assets/logo(1).png";
-import toast, { Toaster } from "react-hot-toast"; // <--- 1. Toaster bhi import karein
+import toast, { Toaster } from "react-hot-toast";
 
 const Header = ({ toggleSidebar }) => {
   const [notificationCount] = useState(3);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const profileRef = useRef(null);
   const navigate = useNavigate();
 
   const name = localStorage.getItem("email") || "Admin";
 
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (profileRef.current && !profileRef.current.contains(event.target)) {
+        setIsProfileOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setIsProfileOpen(false);
+      }
+    };
+
+    if (isProfileOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("touchstart", handleClickOutside);
+      document.addEventListener("keydown", handleKeyDown);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isProfileOpen]);
+
   const handleLogout = () => {
     toast.success("Logged out successfully!");
-
     localStorage.clear();
-
     setTimeout(() => {
       navigate("/login");
       window.location.reload();
@@ -24,10 +50,8 @@ const Header = ({ toggleSidebar }) => {
 
   return (
     <header className="w-full z-50 bg-gradient-to-r from-orange-50 via-white to-orange-50 backdrop-blur-sm border-b border-orange-100 px-3 sm:px-4 md:px-6 py-3 sm:py-4 flex items-center justify-between">
-      {/* 2. Ye line zaroor add karein taaki toast screen par dikh sake */}
       <Toaster position="top-center" reverseOrder={false} />
 
-      {/* ... Baki saara code bilkul sahi hai ... */}
       <div className="flex items-center gap-2 sm:gap-3 md:gap-4">
         <button
           onClick={toggleSidebar}
@@ -55,31 +79,33 @@ const Header = ({ toggleSidebar }) => {
           )}
         </button>
 
-        <div className="relative">
+        {/* Profile Dropdown Container with Click Outside support */}
+        <div className="relative" ref={profileRef}>
           <button
-            onClick={() => setIsProfileOpen(!isProfileOpen)}
-            className="p-2 rounded-xl hover:bg-orange-100"
+            onClick={() => setIsProfileOpen((prev) => !prev)}
+            aria-expanded={isProfileOpen}
+            className="p-1.5 sm:p-2 rounded-xl hover:bg-orange-100 transition-colors"
           >
-            <div className="w-9 h-9 bg-gradient-to-br from-[#FE702E] to-orange-600 rounded-xl flex items-center justify-center">
+            <div className="w-9 h-9 bg-gradient-to-br from-[#FE702E] to-orange-600 rounded-xl flex items-center justify-center shadow-sm">
               <User size={18} className="text-white" />
             </div>
           </button>
 
           {isProfileOpen && (
-            <div className="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-orange-100 overflow-hidden">
-              <div className="p-4 border-b bg-orange-50/50">
+            <div className="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-orange-100 overflow-hidden animate-in fade-in zoom-in-95 duration-150 z-50">
+              <div className="p-4 border-b border-orange-100/60 bg-gradient-to-b from-orange-50/60 to-white">
                 <p className="text-sm font-semibold text-gray-800">
                   Welcome back!
                 </p>
-                <p className="text-xs text-gray-500 truncate">{name}</p>
+                <p className="text-xs text-gray-500 truncate mt-0.5" title={name}>{name}</p>
               </div>
               <div className="p-2">
                 <button
                   onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-600 hover:bg-red-50 transition-colors"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-600 hover:bg-red-50 transition-colors cursor-pointer font-medium text-sm"
                 >
-                  <LogOut size={18} />
-                  <span className="text-sm font-medium">Logout</span>
+                  <LogOut size={17} />
+                  <span>Logout</span>
                 </button>
               </div>
             </div>

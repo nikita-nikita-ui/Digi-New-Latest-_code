@@ -20,7 +20,7 @@ import {
   Navigation,
   FileText,
   Eye,
-
+  Sparkles,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -377,26 +377,28 @@ const handleAutoFetchLocation = () => {
 
   return (
     <div className="p-4 md:p-8 bg-[#fafbfe] min-h-screen font-sans relative">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+      {/* Top Header Card */}
+      <div className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-3xl border border-slate-100 shadow-sm transition-all duration-300 w-full">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
-            Full Time Job Board
+          <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
+            <Sparkles className="text-indigo-600 animate-pulse" size={28} />
+            <span>Full Time Job Board</span>
           </h1>
-          <p className="text-slate-400 text-xs mt-1">
+          <p className="text-slate-500 text-sm mt-1">
             Manage and post full-time opportunities
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-   
+        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
           <button
             onClick={() => {
               setNewJobForm(initialNewJobForm);
               setIsAddModalOpen(true);
             }}
-            className="bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white px-5 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-all duration-200 flex items-center gap-2"
+            className="flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-lg shadow-indigo-100 hover:shadow-indigo-200 transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-0 w-full sm:w-auto text-sm cursor-pointer"
           >
-            <Plus size={15} /> Post New Job
+            <Plus size={18} strokeWidth={3} />
+            <span>Post New Job</span>
           </button>
         </div>
       </div>

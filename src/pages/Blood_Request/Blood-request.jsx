@@ -104,7 +104,7 @@ const BloodRequests = () => {
   const [showLocationSearch, setShowLocationSearch] = useState(false);
   const [locationSearchText, setLocationSearchText] = useState("");
   const currentAdminId = localStorage.getItem("id");
-
+  const [activeUrgency, setActiveUrgency] = useState("All");
   const fetchData = async () => {
     setLoading(true);
     try {
@@ -528,9 +528,16 @@ const BloodRequests = () => {
   const inputStyle = { borderRadius: "6px", padding: "8px" };
 
   const handleFilterByUrgency = async (urgency) => {
+    setActiveUrgency(urgency);
     setLoading(true);
     try {
       if (urgency === "All") {
+
+        setBloodGroupSearchText("");
+        setLocationSearchText("");
+        setSearchText("");
+        setShowBloodGroupSearch(false);
+        setShowLocationSearch(false);
         await fetchData();
       } else {
         const result = await getBloodRequestsByUrgencyAPI(urgency);
@@ -585,137 +592,168 @@ const BloodRequests = () => {
 
 
             <Space wrap size="small">
-              {["All", "Low", "Medium", "Critical"].map((level) => (
-                <Button
-                  key={level}
-                  onClick={() => handleFilterByUrgency(level)}
-                  style={tabButtonStyle}
-                >
-                  {level === "Low"
-                    ? "NORMAL"
-                    : level === "Medium"
-                      ? "URGENT"
-                      : level.toUpperCase()}
-                </Button>
-              ))}
+              {["All", "Low", "Medium", "Critical"].map((level) => {
+                const isActive = activeUrgency === level;
+                return (
+                  <Button
+                    key={level}
+                    type={isActive ? "primary" : "default"}
+                    onClick={() => handleFilterByUrgency(level)}
+                    style={tabButtonStyle}
+                  >
+                    {level === "Low"
+                      ? "NORMAL"
+                      : level === "Medium"
+                        ? "URGENT"
+                        : level.toUpperCase()}
+                  </Button>
+                );
+              })}
+            
+            <Button
+              style={tabButtonStyle}
+              onClick={() => handleFilterByLocation()}
+            >
+              LOCATION
+            </Button>
+
+            <div style={{ position: "relative" }}>
               <Button
                 style={tabButtonStyle}
-                onClick={() => handleFilterByLocation()}
+                onClick={handleFilterByBloodGroup}
               >
-                LOCATION
+                BLOOD GROUP
               </Button>
 
-              <div style={{ position: "relative" }}>
-                <Button
-                  style={tabButtonStyle}
-                  onClick={handleFilterByBloodGroup}
+              {showBloodGroupSearch && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "42px",
+                    left: 0,
+                    width: "140px",
+                    background: "#fff",
+                    border: "1px solid #e5e7eb",
+                    borderRadius: "6px",
+                    boxShadow: "0 4px 12px rgba(0,0,0,0.12)",
+                    zIndex: 1000,
+                    overflow: "hidden",
+                  }}
                 >
-                  BLOOD GROUP
-                </Button>
-
-                {showBloodGroupSearch && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: "42px",
-                      left: 0,
-                      width: "140px",
-                      background: "#fff",
-                      border: "1px solid #e5e7eb",
-                      borderRadius: "6px",
-                      boxShadow: "0 4px 12px rgba(0,0,0,0.12)",
-                      zIndex: 1000,
-                      overflow: "hidden",
-                    }}
-                  >
-                    {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((group) => (
-                      <div
-                        key={group}
-                        onClick={() => {
-                          setBloodGroupSearchText(group);
-                          setShowBloodGroupSearch(false);
-                        }}
-                        style={{
-                          padding: "9px 12px",
-                          fontSize: "13px",
-                          cursor: "pointer",
-                          borderBottom: "1px solid #f3f4f6",
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background = "#f0f7ff";
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background = "#fff";
-                        }}
-                      >
-                        {group}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </Space>
-          </div>
-
-
-          <PostBloodRequestModal onSuccess={fetchData} />
+                  {["All", "A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((group) => (
+                    <div
+                      key={group}
+                      onClick={() => {
+                        setBloodGroupSearchText(group === "All" ? "" : group);
+                        setShowBloodGroupSearch(false);
+                      }}
+                      style={{
+                        padding: "9px 12px",
+                        fontSize: "13px",
+                        cursor: "pointer",
+                        borderBottom: "1px solid #f3f4f6",
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = "#f0f7ff";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = "#fff";
+                      }}
+                    >
+                      {group}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </Space>
         </div>
 
-        <Row gutter={16} style={{ marginBottom: "20px" }}>
-          <Col xs={24} sm={8}>
-            <div style={{
-              background: "#fff",
-              border: "1px solid #eee",
-              borderRadius: "10px",
-              padding: "16px 20px",
-              boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
-            }}>
-              <div style={{ fontSize: "12px", fontWeight: "bold", color: "#555" }}>
-                TOTAL REQUESTS
-              </div>
-              <div style={{ fontSize: "24px", fontWeight: "bold", color: "#111827" }}>
-                {analytics.totalRequests}
-              </div>
+
+        <PostBloodRequestModal onSuccess={fetchData} />
+      </div>
+
+      <Row gutter={16} style={{ marginBottom: "20px" }}>
+        <Col xs={24} sm={8}>
+          <div style={{
+            background: "#fff",
+            border: "1px solid #eee",
+            borderRadius: "10px",
+            padding: "16px 20px",
+            boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
+          }}>
+            <div style={{ fontSize: "12px", fontWeight: "bold", color: "#555" }}>
+              TOTAL REQUESTS
             </div>
-          </Col>
-          <Col xs={24} sm={8}>
-            <div style={{
-              background: "#fff",
-              border: "1px solid #eee",
-              borderRadius: "10px",
-              padding: "16px 20px",
-              boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
-            }}>
-              <div style={{ fontSize: "12px", fontWeight: "bold", color: "#555" }}>
-                ACTIVE
-              </div>
-              <div style={{ fontSize: "24px", fontWeight: "bold", color: "#16a34a" }}>
-                {analytics.activeRequests}
-              </div>
+            <div style={{ fontSize: "24px", fontWeight: "bold", color: "#111827" }}>
+              {analytics.totalRequests}
             </div>
-          </Col>
-          <Col xs={24} sm={8}>
-            <div style={{
-              background: "#fff",
-              border: "1px solid #eee",
-              borderRadius: "10px",
-              padding: "16px 20px",
-              boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
-            }}>
-              <div style={{ fontSize: "12px", fontWeight: "bold", color: "#555" }}>
-                EXPIRED
-              </div>
-              <div style={{ fontSize: "24px", fontWeight: "bold", color: "#cd201f" }}>
-                {analytics.deactiveRequests}
-              </div>
+          </div>
+        </Col>
+        <Col xs={24} sm={8}>
+          <div style={{
+            background: "#fff",
+            border: "1px solid #eee",
+            borderRadius: "10px",
+            padding: "16px 20px",
+            boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
+          }}>
+            <div style={{ fontSize: "12px", fontWeight: "bold", color: "#555" }}>
+              ACTIVE
             </div>
-          </Col>
-        </Row>
-        <div className="mb-6">
+            <div style={{ fontSize: "24px", fontWeight: "bold", color: "#16a34a" }}>
+              {analytics.activeRequests}
+            </div>
+          </div>
+        </Col>
+        <Col xs={24} sm={8}>
+          <div style={{
+            background: "#fff",
+            border: "1px solid #eee",
+            borderRadius: "10px",
+            padding: "16px 20px",
+            boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
+          }}>
+            <div style={{ fontSize: "12px", fontWeight: "bold", color: "#555" }}>
+              EXPIRED
+            </div>
+            <div style={{ fontSize: "24px", fontWeight: "bold", color: "#cd201f" }}>
+              {analytics.deactiveRequests}
+            </div>
+          </div>
+        </Col>
+      </Row>
+      <div className="mb-6">
+        <Input
+          placeholder="Search by Patient Name, Hospital or Blood Group..."
+          prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+          size="large"
+          style={{
+            width: "320px",
+            borderRadius: "10px",
+            background: "#fffaf5",
+            border: "1px solid #A0522D",
+            boxShadow: "0 4px 14px rgba(255, 165, 0, 0.12)",
+            transition: "all 0.3s ease",
+            marginRight: "10px",
+          }}
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+        />
+
+        {showLocationSearch && (
           <Input
-            placeholder="Search by Patient Name, Hospital or Blood Group..."
-            prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+            placeholder="Search by Location / City..."
+            prefix={
+              <EnvironmentOutlined
+                style={{ color: "#1677ff", fontSize: "17px" }}
+              />
+            }
+            allowClear
             size="large"
+            autoFocus
+            value={locationSearchText}
+            onChange={(e) => setLocationSearchText(e.target.value)}
             style={{
               width: "320px",
               borderRadius: "10px",
@@ -725,598 +763,572 @@ const BloodRequests = () => {
               transition: "all 0.3s ease",
               marginRight: "10px",
             }}
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
           />
-
-          {showLocationSearch && (
-            <Input
-              placeholder="Search by Location / City..."
-              prefix={
-                <EnvironmentOutlined
-                  style={{ color: "#1677ff", fontSize: "17px" }}
-                />
-              }
-              allowClear
-              size="large"
-              autoFocus
-              value={locationSearchText}
-              onChange={(e) => setLocationSearchText(e.target.value)}
-              style={{
-                width: "320px",
-                borderRadius: "10px",
-                background: "#fffaf5",
-                border: "1px solid #A0522D",
-                boxShadow: "0 4px 14px rgba(255, 165, 0, 0.12)",
-                transition: "all 0.3s ease",
-                marginRight: "10px",
-              }}
-            />
-          )}
+        )}
 
 
-        </div>
+      </div>
 
 
-        <Table
-          columns={columns}
-          dataSource={filteredData}
-          loading={loading}
-          rowKey={(record) => record._id || Math.random()}
-          pagination={{ pageSize: 8 }}
-          scroll={{ x: 1400 }}
-          className="ant-table-striped"
-        />
+      <Table
+        columns={columns}
+        dataSource={filteredData}
+        loading={loading}
+        rowKey={(record) => record._id || Math.random()}
+        pagination={{ pageSize: 8 }}
+        scroll={{ x: 1400 }}
+        className="ant-table-striped"
+      />
 
-        {/* EDIT MODAL (PUT) */}
-        <Modal
-          title={
-            <span
-              style={{ fontSize: "18px", fontWeight: "bold", color: "#1f2937" }}
-            >
-              Edit Blood Request ({editingRecord?.patientName})
-            </span>
-          }
-          open={isEditModalOpen}
-          onCancel={() => setIsEditModalOpen(false)}
-          footer={[
-            <Button
-              key="cancel"
-              type="text"
-              onClick={() => setIsEditModalOpen(false)}
-              style={{ color: "#999", fontWeight: "bold" }}
-            >
-              Cancel
-            </Button>,
-            <Button
-              key="submit"
-              type="primary"
-              loading={submitLoading}
-              onClick={handleUpdateRequest}
-              style={{
-                backgroundColor: "#007bff",
-                borderRadius: "6px",
-                padding: "0 25px",
-                height: "38px",
-                fontWeight: "bold",
-              }}
-            >
-              Save Changes
-            </Button>,
-          ]}
-          width={700}
-          centered
-        >
-          {editingRecord && (
-            <div style={{ marginTop: "20px" }}>
-              <Row gutter={16} style={{ marginBottom: "15px" }}>
-                <Col span={12}>
-                  <label style={labelStyle}>Patient Name</label>
-                  <Input
-                    placeholder="Enter patient name"
-                    name="patientName"
-                    value={formData.patientName}
-                    onChange={handleInputChange}
-                    style={inputStyle}
-                  />
-                </Col>
-                <Col span={12}>
-                  <label style={labelStyle}>Age</label>
-                  <Input
-                    placeholder="Enter age"
-                    type="number"
-                    name="age"
-                    value={formData.age}
-                    onChange={handleInputChange}
-                    style={inputStyle}
-                  />
-                </Col>
-              </Row>
-              <Row gutter={16} style={{ marginBottom: "15px" }}>
-                <Col span={12}>
-                  <label style={labelStyle}>Blood Group</label>
-                  <Select
-                    placeholder="Select Group"
-                    style={{ width: "100%", borderRadius: "6px" }}
-                    value={formData.bloodGroup}
-                    onChange={(val) => handleSelectChange("bloodGroup", val)}
-                  >
-                    {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map(
-                      (bg) => (
-                        <Option key={bg} value={bg}>
-                          {bg}
-                        </Option>
-                      ),
-                    )}
-                  </Select>
-                </Col>
-                <Col span={12}>
-                  <label style={labelStyle}>Units Required</label>
-                  <Input
-                    placeholder="e.g. 1"
-                    type="number"
-                    name="units"
-                    value={formData.units}
-                    onChange={handleInputChange}
-                    style={inputStyle}
-                  />
-                </Col>
-              </Row>
-              <Row gutter={16} style={{ marginBottom: "15px" }}>
-                <Col span={12}>
-                  <label style={labelStyle}>Hospital Name</label>
-                  <Input
-                    placeholder="Enter hospital name"
-                    name="hospitalName"
-                    value={formData.hospitalName}
-                    onChange={handleInputChange}
-                    style={inputStyle}
-                  />
-                </Col>
-                <Col span={12}>
-                  <label style={labelStyle}>Location (City)</label>
-                  <Input
-                    placeholder="Enter city"
-                    name="location"
-                    value={formData.location}
-                    onChange={handleInputChange}
-                    style={inputStyle}
-                  />
-                </Col>
-              </Row>
-              <Row gutter={16} style={{ marginBottom: "15px" }}>
-                <Col span={12}>
-                  <label style={labelStyle}>Contact Number</label>
-                  <Input
-                    placeholder="+91 9876543210"
-                    name="contactNumber"
-                    value={formData.contactNumber}
-                    onChange={handleInputChange}
-                    style={inputStyle}
-                  />
-                </Col>
-                <Col span={12}>
-                  <label style={labelStyle}>Urgency</label>
-                  <Select
-                    placeholder="Select Urgency"
-                    style={{ width: "100%" }}
-                    value={formData.urgency}
-                    onChange={(val) => handleSelectChange("urgency", val)}
-                  >
-                    <Option value="Low">Low</Option>
-                    <Option value="Medium">Normal</Option>{" "}
-                    <Option value="Critical">Critical</Option>
-                  </Select>
-                </Col>
-              </Row>
-              <Row style={{ marginBottom: "10px" }}>
-                <Col span={24}>
-                  <label style={labelStyle}>
-                    Additional Message / Description
-                  </label>
-                  <TextArea
-                    rows={3}
-                    placeholder="Any specific details..."
-                    name="description"
-                    value={formData.description}
-                    onChange={handleInputChange}
-                    style={{ ...inputStyle, resize: "none" }}
-                  />
-                </Col>
-              </Row>
-            </div>
-          )}
-        </Modal>
-
-     {/* VIEW MODAL */}
-<Modal
-  open={isViewModalOpen}
-  onCancel={() => {
-    setIsViewModalOpen(false);
-    setViewingData(null);
-  }}
-  footer={null}
-  width={520}
-  centered
-  confirmLoading={viewLoading}
-  styles={{
-    content: {
-      padding: 0,
-      borderRadius: "18px",
-      overflow: "hidden",
-      background: "#ffffff",
-      boxShadow: "0 20px 50px rgba(0,0,0,0.12)",
-    },
-    body: {
-      padding: 0,
-    },
-  }}
->
-  {/* LOADING */}
-  {viewLoading && (
-    <div
-      style={{
-        padding: "60px 20px",
-        textAlign: "center",
-        background: "linear-gradient(145deg, #fffaf5, #ffffff)",
-      }}
-    >
-      <p
-        style={{
-          margin: 0,
-          color: "#6b7280",
-          fontSize: "14px",
-          fontWeight: 500,
-        }}
-      >
-        Loading Details...
-      </p>
-    </div>
-  )}
-
-  {/* DATA */}
-  {!viewLoading && viewingData && (
-    <div
-      style={{
-        background:
-          "linear-gradient(145deg, #fffaf5 0%, #ffffff 45%, #fafafa 100%)",
-      }}
-    >
-      {/* HEADER */}
-      <div
-        style={{
-          padding: "22px 24px",
-          background: "linear-gradient(135deg, #fff4e6, #ffffff)",
-          borderBottom: "1px solid #e5e7eb",
-          position: "relative",
-        }}
-      >
-      
-
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "12px",
-          }}
-        >
-          <div
+      {/* EDIT MODAL (PUT) */}
+      <Modal
+        title={
+          <span
+            style={{ fontSize: "18px", fontWeight: "bold", color: "#1f2937" }}
+          >
+            Edit Blood Request ({editingRecord?.patientName})
+          </span>
+        }
+        open={isEditModalOpen}
+        onCancel={() => setIsEditModalOpen(false)}
+        footer={[
+          <Button
+            key="cancel"
+            type="text"
+            onClick={() => setIsEditModalOpen(false)}
+            style={{ color: "#999", fontWeight: "bold" }}
+          >
+            Cancel
+          </Button>,
+          <Button
+            key="submit"
+            type="primary"
+            loading={submitLoading}
+            onClick={handleUpdateRequest}
             style={{
-              width: "46px",
-              height: "46px",
-              borderRadius: "12px",
-              background: "linear-gradient(135deg, #fed7aa, #fff7ed)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "22px",
+              backgroundColor: "#007bff",
+              borderRadius: "6px",
+              padding: "0 25px",
+              height: "38px",
+              fontWeight: "bold",
             }}
           >
-            🩸
+            Save Changes
+          </Button>,
+        ]}
+        width={700}
+        centered
+      >
+        {editingRecord && (
+          <div style={{ marginTop: "20px" }}>
+            <Row gutter={16} style={{ marginBottom: "15px" }}>
+              <Col span={12}>
+                <label style={labelStyle}>Patient Name</label>
+                <Input
+                  placeholder="Enter patient name"
+                  name="patientName"
+                  value={formData.patientName}
+                  onChange={handleInputChange}
+                  style={inputStyle}
+                />
+              </Col>
+              <Col span={12}>
+                <label style={labelStyle}>Age</label>
+                <Input
+                  placeholder="Enter age"
+                  type="number"
+                  name="age"
+                  value={formData.age}
+                  onChange={handleInputChange}
+                  style={inputStyle}
+                />
+              </Col>
+            </Row>
+            <Row gutter={16} style={{ marginBottom: "15px" }}>
+              <Col span={12}>
+                <label style={labelStyle}>Blood Group</label>
+                <Select
+                  placeholder="Select Group"
+                  style={{ width: "100%", borderRadius: "6px" }}
+                  value={formData.bloodGroup}
+                  onChange={(val) => handleSelectChange("bloodGroup", val)}
+                >
+                  {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map(
+                    (bg) => (
+                      <Option key={bg} value={bg}>
+                        {bg}
+                      </Option>
+                    ),
+                  )}
+                </Select>
+              </Col>
+              <Col span={12}>
+                <label style={labelStyle}>Units Required</label>
+                <Input
+                  placeholder="e.g. 1"
+                  type="number"
+                  name="units"
+                  value={formData.units}
+                  onChange={handleInputChange}
+                  style={inputStyle}
+                />
+              </Col>
+            </Row>
+            <Row gutter={16} style={{ marginBottom: "15px" }}>
+              <Col span={12}>
+                <label style={labelStyle}>Hospital Name</label>
+                <Input
+                  placeholder="Enter hospital name"
+                  name="hospitalName"
+                  value={formData.hospitalName}
+                  onChange={handleInputChange}
+                  style={inputStyle}
+                />
+              </Col>
+              <Col span={12}>
+                <label style={labelStyle}>Location (City)</label>
+                <Input
+                  placeholder="Enter city"
+                  name="location"
+                  value={formData.location}
+                  onChange={handleInputChange}
+                  style={inputStyle}
+                />
+              </Col>
+            </Row>
+            <Row gutter={16} style={{ marginBottom: "15px" }}>
+              <Col span={12}>
+                <label style={labelStyle}>Contact Number</label>
+                <Input
+                  placeholder="+91 9876543210"
+                  name="contactNumber"
+                  value={formData.contactNumber}
+                  onChange={handleInputChange}
+                  style={inputStyle}
+                />
+              </Col>
+              <Col span={12}>
+                <label style={labelStyle}>Urgency</label>
+                <Select
+                  placeholder="Select Urgency"
+                  style={{ width: "100%" }}
+                  value={formData.urgency}
+                  onChange={(val) => handleSelectChange("urgency", val)}
+                >
+                  <Option value="Low">Low</Option>
+                  <Option value="Medium">Normal</Option>{" "}
+                  <Option value="Critical">Critical</Option>
+                </Select>
+              </Col>
+            </Row>
+            <Row style={{ marginBottom: "10px" }}>
+              <Col span={24}>
+                <label style={labelStyle}>
+                  Additional Message / Description
+                </label>
+                <TextArea
+                  rows={3}
+                  placeholder="Any specific details..."
+                  name="description"
+                  value={formData.description}
+                  onChange={handleInputChange}
+                  style={{ ...inputStyle, resize: "none" }}
+                />
+              </Col>
+            </Row>
           </div>
+        )}
+      </Modal>
 
-          <div>
-            <h2
-              style={{
-                margin: 0,
-                fontSize: "20px",
-                fontWeight: 700,
-                color: "#1f2937",
-              }}
-            >
-              Blood Request Details
-            </h2>
-
+      {/* VIEW MODAL */}
+      <Modal
+        open={isViewModalOpen}
+        onCancel={() => {
+          setIsViewModalOpen(false);
+          setViewingData(null);
+        }}
+        footer={null}
+        width={520}
+        centered
+        confirmLoading={viewLoading}
+        styles={{
+          content: {
+            padding: 0,
+            borderRadius: "18px",
+            overflow: "hidden",
+            background: "#ffffff",
+            boxShadow: "0 20px 50px rgba(0,0,0,0.12)",
+          },
+          body: {
+            padding: 0,
+          },
+        }}
+      >
+        {/* LOADING */}
+        {viewLoading && (
+          <div
+            style={{
+              padding: "60px 20px",
+              textAlign: "center",
+              background: "linear-gradient(145deg, #fffaf5, #ffffff)",
+            }}
+          >
             <p
               style={{
-                margin: "4px 0 0",
-                fontSize: "13px",
-                color: "#9ca3af",
+                margin: 0,
+                color: "#6b7280",
+                fontSize: "14px",
+                fontWeight: 500,
               }}
             >
-              Complete request information
+              Loading Details...
             </p>
           </div>
-        </div>
-      </div>
+        )}
 
-      {/* BODY */}
-      <div style={{ padding: "22px 24px" }}>
-        {/* PATIENT */}
-        <div
-          style={{
-            padding: "18px",
-            marginBottom: "18px",
-            borderRadius: "14px",
-            background: "linear-gradient(135deg, #fff7ed, #ffffff)",
-            border: "1px solid #d1d5db",
-            boxShadow: "0 4px 14px rgba(0,0,0,0.03)",
-          }}
-        >
+        {/* DATA */}
+        {!viewLoading && viewingData && (
           <div
             style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
+              background:
+                "linear-gradient(145deg, #fffaf5 0%, #ffffff 45%, #fafafa 100%)",
             }}
           >
-            <div>
-              <p
-                style={{
-                  margin: "0 0 5px",
-                  fontSize: "11px",
-                  color: "#9ca3af",
-                  fontWeight: 600,
-                }}
-              >
-                PATIENT NAME
-              </p>
-
-              <h3
-                style={{
-                  margin: 0,
-                  fontSize: "21px",
-                  fontWeight: 700,
-                  color: "#1f2937",
-                  textTransform: "capitalize",
-                }}
-              >
-                {viewingData.patientName || "N/A"}
-              </h3>
-            </div>
-
-            {/* BLOOD GROUP */}
+            {/* HEADER */}
             <div
               style={{
-                width: "60px",
-                height: "60px",
-                borderRadius: "14px",
+                padding: "22px 24px",
+                background: "linear-gradient(135deg, #fff4e6, #ffffff)",
+                borderBottom: "1px solid #e5e7eb",
+                position: "relative",
+              }}
+            >
+
+
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "12px",
+                }}
+              >
+                <div
+                  style={{
+                    width: "46px",
+                    height: "46px",
+                    borderRadius: "12px",
+                    background: "linear-gradient(135deg, #fed7aa, #fff7ed)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "22px",
+                  }}
+                >
+                  🩸
+                </div>
+
+                <div>
+                  <h2
+                    style={{
+                      margin: 0,
+                      fontSize: "20px",
+                      fontWeight: 700,
+                      color: "#1f2937",
+                    }}
+                  >
+                    Blood Request Details
+                  </h2>
+
+                  <p
+                    style={{
+                      margin: "4px 0 0",
+                      fontSize: "13px",
+                      color: "#9ca3af",
+                    }}
+                  >
+                    Complete request information
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* BODY */}
+            <div style={{ padding: "22px 24px" }}>
+              {/* PATIENT */}
+              <div
+                style={{
+                  padding: "18px",
+                  marginBottom: "18px",
+                  borderRadius: "14px",
+                  background: "linear-gradient(135deg, #fff7ed, #ffffff)",
+                  border: "1px solid #d1d5db",
+                  boxShadow: "0 4px 14px rgba(0,0,0,0.03)",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
+                  <div>
+                    <p
+                      style={{
+                        margin: "0 0 5px",
+                        fontSize: "11px",
+                        color: "#9ca3af",
+                        fontWeight: 600,
+                      }}
+                    >
+                      PATIENT NAME
+                    </p>
+
+                    <h3
+                      style={{
+                        margin: 0,
+                        fontSize: "21px",
+                        fontWeight: 700,
+                        color: "#1f2937",
+                        textTransform: "capitalize",
+                      }}
+                    >
+                      {viewingData.patientName || "N/A"}
+                    </h3>
+                  </div>
+
+                  {/* BLOOD GROUP */}
+                  <div
+                    style={{
+                      width: "60px",
+                      height: "60px",
+                      borderRadius: "14px",
+                      background: "#ffffff",
+                      border: "1px solid #d1d5db",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexDirection: "column",
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: "20px",
+                        fontWeight: 800,
+                        color: "#ea580c",
+                      }}
+                    >
+                      {viewingData.bloodGroup || "N/A"}
+                    </span>
+
+                    <span
+                      style={{
+                        fontSize: "9px",
+                        color: "#9ca3af",
+                        fontWeight: 600,
+                      }}
+                    >
+                      BLOOD
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* DETAILS */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: "12px",
+                }}
+              >
+                {/* URGENCY */}
+                <div style={boxStyle}>
+                  <span style={labelStyle}>Urgency</span>
+
+                  <div style={{ marginTop: "7px" }}>
+                    <Tag
+                      style={{
+                        margin: 0,
+                        border: "none",
+                        borderRadius: "6px",
+                        padding: "4px 11px",
+                        fontWeight: 600,
+                        background:
+                          viewingData.urgency?.toLowerCase() === "high"
+                            ? "#fee2e2"
+                            : viewingData.urgency?.toLowerCase() === "medium"
+                              ? "#fef3c7"
+                              : "#dcfce7",
+                        color:
+                          viewingData.urgency?.toLowerCase() === "high"
+                            ? "#dc2626"
+                            : viewingData.urgency?.toLowerCase() === "medium"
+                              ? "#d97706"
+                              : "#16a34a",
+                      }}
+                    >
+                      {viewingData.urgency || "N/A"}
+                    </Tag>
+                  </div>
+                </div>
+
+                {/* STATUS */}
+                <div style={boxStyle}>
+                  <span style={labelStyle}>Status</span>
+
+                  <div style={{ marginTop: "7px" }}>
+                    <Tag
+                      style={{
+                        margin: 0,
+                        border: "none",
+                        borderRadius: "6px",
+                        padding: "4px 11px",
+                        fontWeight: 600,
+                        background:
+                          viewingData.status?.toLowerCase() === "active"
+                            ? "#dcfce7"
+                            : "#f3f4f6",
+                        color:
+                          viewingData.status?.toLowerCase() === "active"
+                            ? "#16a34a"
+                            : "#6b7280",
+                      }}
+                    >
+                      {viewingData.status || "N/A"}
+                    </Tag>
+                  </div>
+                </div>
+
+                {/* HOSPITAL */}
+                <div
+                  style={{
+                    ...boxStyle,
+                    gridColumn: "1 / -1",
+                  }}
+                >
+                  <span style={labelStyle}>Hospital</span>
+
+                  <div style={valueStyle}>
+                    {viewingData.hospitalName || "N/A"}
+                  </div>
+                </div>
+
+                {/* CONTACT */}
+                <div style={boxStyle}>
+                  <span style={labelStyle}>Contact Number</span>
+
+                  <div style={valueStyle}>
+                    {viewingData.contactNumber || "N/A"}
+                  </div>
+                </div>
+
+                {/* WHATSAPP */}
+                <div style={boxStyle}>
+                  <span style={labelStyle}>WhatsApp Number</span>
+
+                  <div style={valueStyle}>
+                    {viewingData.whatsappNumber || "N/A"}
+                  </div>
+                </div>
+
+                {/* LOCATION */}
+                <div
+                  style={{
+                    ...boxStyle,
+                    gridColumn: "1 / -1",
+                  }}
+                >
+                  <span style={labelStyle}>Location</span>
+
+                  <div
+                    style={{
+                      ...valueStyle,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "7px",
+                    }}
+                  >
+                    <span>📍</span>
+
+                    {typeof viewingData.location === "object"
+                      ? viewingData.location?.address || "N/A"
+                      : viewingData.location || "N/A"}
+                  </div>
+                </div>
+
+                {/* ADDITIONAL INFORMATION */}
+                <div
+                  style={{
+                    ...boxStyle,
+                    gridColumn: "1 / -1",
+                  }}
+                >
+                  <span style={labelStyle}>Additional Information</span>
+
+                  <div
+                    style={{
+                      marginTop: "8px",
+                      color: "#4b5563",
+                      fontSize: "14px",
+                      lineHeight: "1.6",
+                      background: "#ffffff",
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      border: "1px solid #e5e7eb",
+                    }}
+                  >
+                    {viewingData.additionalInfo || "No additional information"}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* FOOTER */}
+            <div
+              style={{
+                padding: "15px 24px 20px",
+                borderTop: "1px solid #e5e7eb",
                 background: "#ffffff",
-                border: "1px solid #d1d5db",
                 display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexDirection: "column",
+                justifyContent: "flex-end",
               }}
             >
-              <span
-                style={{
-                  fontSize: "20px",
-                  fontWeight: 800,
-                  color: "#ea580c",
+              <Button
+                onClick={() => {
+                  setIsViewModalOpen(false);
+                  setViewingData(null);
                 }}
-              >
-                {viewingData.bloodGroup || "N/A"}
-              </span>
-
-              <span
                 style={{
-                  fontSize: "9px",
-                  color: "#9ca3af",
+                  height: "38px",
+                  padding: "0 24px",
+                  borderRadius: "8px",
+                  background: "#f3f4f6",
+                  border: "1px solid #d1d5db",
+                  color: "#4b5563",
                   fontWeight: 600,
                 }}
               >
-                BLOOD
-              </span>
+                Close
+              </Button>
             </div>
           </div>
-        </div>
+        )}
 
-        {/* DETAILS */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: "12px",
-          }}
-        >
-          {/* URGENCY */}
-          <div style={boxStyle}>
-            <span style={labelStyle}>Urgency</span>
-
-            <div style={{ marginTop: "7px" }}>
-              <Tag
-                style={{
-                  margin: 0,
-                  border: "none",
-                  borderRadius: "6px",
-                  padding: "4px 11px",
-                  fontWeight: 600,
-                  background:
-                    viewingData.urgency?.toLowerCase() === "high"
-                      ? "#fee2e2"
-                      : viewingData.urgency?.toLowerCase() === "medium"
-                      ? "#fef3c7"
-                      : "#dcfce7",
-                  color:
-                    viewingData.urgency?.toLowerCase() === "high"
-                      ? "#dc2626"
-                      : viewingData.urgency?.toLowerCase() === "medium"
-                      ? "#d97706"
-                      : "#16a34a",
-                }}
-              >
-                {viewingData.urgency || "N/A"}
-              </Tag>
-            </div>
-          </div>
-
-          {/* STATUS */}
-          <div style={boxStyle}>
-            <span style={labelStyle}>Status</span>
-
-            <div style={{ marginTop: "7px" }}>
-              <Tag
-                style={{
-                  margin: 0,
-                  border: "none",
-                  borderRadius: "6px",
-                  padding: "4px 11px",
-                  fontWeight: 600,
-                  background:
-                    viewingData.status?.toLowerCase() === "active"
-                      ? "#dcfce7"
-                      : "#f3f4f6",
-                  color:
-                    viewingData.status?.toLowerCase() === "active"
-                      ? "#16a34a"
-                      : "#6b7280",
-                }}
-              >
-                {viewingData.status || "N/A"}
-              </Tag>
-            </div>
-          </div>
-
-          {/* HOSPITAL */}
+        {/* NO DATA */}
+        {!viewLoading && !viewingData && (
           <div
             style={{
-              ...boxStyle,
-              gridColumn: "1 / -1",
+              padding: "50px 20px",
+              textAlign: "center",
+              color: "#ef4444",
             }}
           >
-            <span style={labelStyle}>Hospital</span>
-
-            <div style={valueStyle}>
-              {viewingData.hospitalName || "N/A"}
-            </div>
+            Could not load data for this request.
           </div>
-
-          {/* CONTACT */}
-          <div style={boxStyle}>
-            <span style={labelStyle}>Contact Number</span>
-
-            <div style={valueStyle}>
-              {viewingData.contactNumber || "N/A"}
-            </div>
-          </div>
-
-          {/* WHATSAPP */}
-          <div style={boxStyle}>
-            <span style={labelStyle}>WhatsApp Number</span>
-
-            <div style={valueStyle}>
-              {viewingData.whatsappNumber || "N/A"}
-            </div>
-          </div>
-
-          {/* LOCATION */}
-          <div
-            style={{
-              ...boxStyle,
-              gridColumn: "1 / -1",
-            }}
-          >
-            <span style={labelStyle}>Location</span>
-
-            <div
-              style={{
-                ...valueStyle,
-                display: "flex",
-                alignItems: "center",
-                gap: "7px",
-              }}
-            >
-              <span>📍</span>
-
-              {typeof viewingData.location === "object"
-                ? viewingData.location?.address || "N/A"
-                : viewingData.location || "N/A"}
-            </div>
-          </div>
-
-          {/* ADDITIONAL INFORMATION */}
-          <div
-            style={{
-              ...boxStyle,
-              gridColumn: "1 / -1",
-            }}
-          >
-            <span style={labelStyle}>Additional Information</span>
-
-            <div
-              style={{
-                marginTop: "8px",
-                color: "#4b5563",
-                fontSize: "14px",
-                lineHeight: "1.6",
-                background: "#ffffff",
-                padding: "10px 12px",
-                borderRadius: "8px",
-                border: "1px solid #e5e7eb",
-              }}
-            >
-              {viewingData.additionalInfo || "No additional information"}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* FOOTER */}
-      <div
-        style={{
-          padding: "15px 24px 20px",
-          borderTop: "1px solid #e5e7eb",
-          background: "#ffffff",
-          display: "flex",
-          justifyContent: "flex-end",
-        }}
-      >
-        <Button
-          onClick={() => {
-            setIsViewModalOpen(false);
-            setViewingData(null);
-          }}
-          style={{
-            height: "38px",
-            padding: "0 24px",
-            borderRadius: "8px",
-            background: "#f3f4f6",
-            border: "1px solid #d1d5db",
-            color: "#4b5563",
-            fontWeight: 600,
-          }}
-        >
-          Close
-        </Button>
-      </div>
-    </div>
-  )}
-
-  {/* NO DATA */}
-  {!viewLoading && !viewingData && (
-    <div
-      style={{
-        padding: "50px 20px",
-        textAlign: "center",
-        color: "#ef4444",
-      }}
-    >
-      Could not load data for this request.
-    </div>
-  )}
-</Modal>
-      </div>
+        )}
+      </Modal>
+    </div >
     </>
   );
 };

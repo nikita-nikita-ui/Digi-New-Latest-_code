@@ -384,11 +384,11 @@ export const getBloodRequestByIdAPI = async (id) => {
   }
 };
 
-export const getAllAdminData = async (page = 1) => {
+export const getAllAdminData = async (page = 1, limit = 10) => {
   try {
     const token = localStorage.getItem("token");
-    const response = await apiClient.get(`/admin/all?page=${page}`, {
-      headers: { Authorization: `Bearer ${token}` },
+    const response = await apiClient.get(`/admin/all?page=${page}&limit=${limit}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     return response.data;
   } catch (error) {
@@ -736,23 +736,34 @@ export const searchUsersAPI = async (name) => {
     throw error.response ? error.response.data : new Error("Network Error");
   }
 };
-export const registerAdmin = async (name, email, password) => {
+export const registerAdmin = async (adminData) => {
   try {
-    const token = localStorage.getItem("token"); // or wherever you're storing it
+    const token = localStorage.getItem("token");
 
-    const response = await apiClient.post(
-      "/admin/register",
-      {
-        name,
-        email,
-        password,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      },
-    );
+    let payload = adminData;
+    let headers = {};
+
+    if (adminData instanceof FormData) {
+      payload = adminData;
+      headers["Content-Type"] = "multipart/form-data";
+    } else if (typeof adminData === "object" && adminData !== null) {
+      const formData = new FormData();
+      Object.keys(adminData).forEach((key) => {
+        if (adminData[key] !== undefined && adminData[key] !== null) {
+          formData.append(key, adminData[key]);
+        }
+      });
+      payload = formData;
+      headers["Content-Type"] = "multipart/form-data";
+    }
+
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+
+    const response = await apiClient.post("/admin/register", payload, {
+      headers,
+    });
 
     return response.data;
   } catch (error) {
@@ -795,13 +806,35 @@ export const updateAdminAPI = async (id, adminData) => {
     const adminId =
       localStorage.getItem("id") || localStorage.getItem("userId");
 
-    // Including updatedBy for tracking, similar to your other update controllers
-    const dataToSend = { ...adminData, updatedBy: adminId };
+    let payload = adminData;
+    let headers = {};
 
-    const response = await apiClient.put(`/admin/update/${id}`, dataToSend, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+    if (adminData instanceof FormData) {
+      payload = adminData;
+      if (adminId && !payload.has("updatedBy")) {
+        payload.append("updatedBy", adminId);
+      }
+      headers["Content-Type"] = "multipart/form-data";
+    } else if (typeof adminData === "object" && adminData !== null) {
+      const formData = new FormData();
+      Object.keys(adminData).forEach((key) => {
+        if (adminData[key] !== undefined && adminData[key] !== null) {
+          formData.append(key, adminData[key]);
+        }
+      });
+      if (adminId && !formData.has("updatedBy")) {
+        formData.append("updatedBy", adminId);
+      }
+      payload = formData;
+      headers["Content-Type"] = "multipart/form-data";
+    }
+
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+
+    const response = await apiClient.put(`/admin/update/${id}`, payload, {
+      headers,
     });
 
     return response.data; // Expected: { "message": "Admin updated successfully", "admin": {...} }
