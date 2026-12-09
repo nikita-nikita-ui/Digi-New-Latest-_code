@@ -27,6 +27,7 @@ import {
 import Select from "react-select";
 import {
   getAllShopsForAdmin,
+  updateBusinessCoverPhoto,
   getShopDetailsById,
   deletebusiness,
   toggleBusinessStatusAPI,
@@ -86,7 +87,7 @@ const ShopListManagement = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [activeFilter, setActiveFilter] = useState("All");
-
+  const [coverPhoto, setCoverPhoto] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalType, setModalType] = useState("");
   const [shopDetail, setShopDetail] = useState(null);
@@ -455,7 +456,49 @@ const ShopListManagement = () => {
       setIsProcessing(false);
     }
   };
+  const handleCoverPhotoSubmit = async (e) => {
+    e.preventDefault();
 
+    if (!coverPhoto) {
+      showFeedback("Please select a cover photo", "error");
+      return;
+    }
+
+    if (!selectedShop?._id) {
+      showFeedback("Business ID not found", "error");
+      return;
+    }
+
+    setIsProcessing(true);
+
+    try {
+      const response = await updateBusinessCoverPhoto(
+        selectedShop._id,
+        coverPhoto
+      );
+
+      const updatedPhoto =
+        response.coverPhoto || response.business?.coverPhoto;
+
+      setShops((prev) =>
+        prev.map((shop) =>
+          shop._id === selectedShop._id
+            ? { ...shop, coverPhoto: updatedPhoto }
+            : shop
+        )
+      );
+
+      showFeedback("Cover Photo Updated Successfully");
+      closeModal();
+    } catch (error) {
+      showFeedback(
+        error.message || error.message || "Cover Photo Update Failed",
+        "error"
+      );
+    } finally {
+      setIsProcessing(false);
+    }
+  };
   const handleAction = async (type, shop) => {
     setModalType(type);
     setSelectedShop(shop);
@@ -727,16 +770,26 @@ const ShopListManagement = () => {
                               : shop.status
                           }
                         /> </td>
-                      <td className="p-6">
-                        <div className="flex justify-end items-center gap-1.5 flex-wrap">
-                          {(Array.isArray(shop.status) ? shop.status[0] : shop.status) !== "Approved" &&
-                            (Array.isArray(shop.status) ? shop.status[0] : shop.status) !== "active" && (
+                      <td className="p-4 whitespace-nowrap">
+                        <div className="flex justify-center items-center gap-2 flex-nowrap whitespace-nowrap min-w-max">                          {(Array.isArray(shop.status) ? shop.status[0] : shop.status) !== "Approved" &&
+                          (Array.isArray(shop.status) ? shop.status[0] : shop.status) !== "active" && (
+                            <button
+                              onClick={() => handleAction("approve", shop)}
+                              className="px-2.5 py-1 text-xs font-semibold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-all"
+                              title="Approve Business"
+                            >
+                              Approve
+                            </button>
+                          )}
+                          {["Trial", "Lite"].includes(
+                            shop.subscription?.planType?.trim()
+                          ) && (
                               <button
-                                onClick={() => handleAction("approve", shop)}
-                                className="px-2.5 py-1 text-xs font-semibold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-all"
-                                title="Approve Business"
+                                onClick={() => handleAction("coverPhoto", shop)}
+                                className="px-2.5 py-1 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-all"
+                                title="Upload Cover Photo"
                               >
-                                Approve
+                                Cover Photo
                               </button>
                             )}
                           {(Array.isArray(shop.status) ? shop.status[0] : shop.status) !== "Rejected" && (
@@ -834,21 +887,23 @@ const ShopListManagement = () => {
             <div className="px-8 py-6 border-b flex justify-between items-center bg-white sticky top-0 z-20">
               <div>
                 <h3 className="text-xl font-black text-slate-800 uppercase tracking-tight">
-                  {modalType === "view"
-                    ? "Verify Listing"
-                    : modalType === "editService"
-                      ? `Manage Services: ${selectedShop?.businessName}`
-                      : modalType === "edit"
-                        ? `Edit Listing: ${selectedShop?.businessName}`
-                        : modalType === "add"
-                          ? "Add New Business"
-                          : modalType === "addService"
-                            ? `Add Service to ${selectedShop?.businessName}`
-                            : modalType === "approve"
-                              ? "Approve Listing"
-                              : modalType === "reject"
-                                ? "Reject Listing"
-                                : "Confirm Delete"}
+                  {modalType === "coverPhoto"
+                    ? "Update Cover Photo"
+                    : modalType === "view"
+                      ? "Verify Listing"
+                      : modalType === "editService"
+                        ? `Manage Services: ${selectedShop?.businessName}`
+                        : modalType === "edit"
+                          ? `Edit Listing: ${selectedShop?.businessName}`
+                          : modalType === "add"
+                            ? "Add New Business"
+                            : modalType === "addService"
+                              ? `Add Service to ${selectedShop?.businessName}`
+                              : modalType === "approve"
+                                ? "Approve Listing"
+                                : modalType === "reject"
+                                  ? "Reject Listing"
+                                  : "Confirm Delete"}
                 </h3>
               </div>
               <button
@@ -860,6 +915,33 @@ const ShopListManagement = () => {
             </div>
 
             <div className="p-8 overflow-y-auto custom-scrollbar">
+              {modalType === "coverPhoto" && (
+                <form
+                  id="coverPhotoForm"
+                  onSubmit={handleCoverPhotoSubmit}
+                  className="space-y-5"
+                >
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 uppercase mb-2">
+                      Select Cover Photo
+                    </label>
+
+                    <input
+                      type="file"
+                      accept="image/*"
+                      required
+                      onChange={(e) => setCoverPhoto(e.target.files[0])}
+                      className="w-full p-3 border border-slate-200 rounded-xl bg-slate-50 text-sm"
+                    />
+                  </div>
+
+                  {coverPhoto && (
+                    <p className="text-xs text-emerald-600 font-semibold">
+                      Selected: {coverPhoto.name}
+                    </p>
+                  )}
+                </form>
+              )}
               {modalType === "add" && (
                 <form
                   id="addShopForm"
@@ -1776,7 +1858,34 @@ const ShopListManagement = () => {
             </div>
 
             <div className="px-8 py-6 border-t bg-slate-50 flex justify-end items-center gap-4 sticky bottom-0 z-20">
-              {modalType === "view" ? (
+
+              {modalType === "coverPhoto" ? (
+                <div className="w-full flex items-center justify-between">
+                  {/* LEFT SIDE - CANCEL */}
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="px-6 py-3 bg-white text-slate-600 border border-slate-300 rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-slate-100 hover:border-slate-400 transition-all shadow-sm"
+                  >
+                    Cancel
+                  </button>
+
+                  {/* RIGHT SIDE - UPDATE */}
+                  <button
+                    form="coverPhotoForm"
+                    type="submit"
+                    disabled={isProcessing}
+                    className="px-7 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-indigo-200 hover:from-indigo-700 hover:to-purple-700 hover:shadow-xl hover:-translate-y-0.5 transition-all disabled:opacity-50 flex items-center gap-2"
+                  >
+                    {isProcessing ? (
+                      <Loader2 className="animate-spin" size={16} />
+                    ) : (
+                      <Upload size={16} />
+                    )}
+                    Update Cover Photo
+                  </button>
+                </div>
+              ) : modalType === "view" ? (
                 <button
                   onClick={closeModal}
                   className="px-6 py-2.5 bg-slate-900 text-white rounded-xl text-[11px] font-bold uppercase tracking-wider hover:bg-slate-800 transition-all"

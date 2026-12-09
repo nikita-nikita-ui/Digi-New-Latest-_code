@@ -412,6 +412,30 @@ export const getAllShopsForAdmin = async (page = 1) => {
   }
 };
 
+export const updateBusinessCoverPhoto = async (id, coverPhoto) => {
+  try {
+    const formData = new FormData();
+    formData.append("coverPhoto", coverPhoto);
+
+    const response = await apiClient.put(
+      `/admin/manage-business/cover-photo/${id}`,
+      formData,
+      {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    );
+
+    return response.data.data || response.data;
+  } catch (error) {
+    console.error(`Error updating cover photo for ID ${id}:`, error);
+    throw error.response
+      ? error.response.data
+      : new Error("Network Error or Cover Photo Service Unreachable");
+  }
+};
+
 export const getShopDetailsById = async (id) => {
   try {
     const response = await apiClient.get(`/admin/manage-business/${id}`);
