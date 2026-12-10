@@ -1717,91 +1717,27 @@ const ShopListManagement = () => {
                       </div>
                     </div>
 
-                    {/* ================= REVIEWS ================= */}
+                    {/* ================= COVER PHOTO ================= */}
                     <div className="bg-white rounded-[2rem] shadow-lg border border-slate-200 p-6">
-                      <div className="flex items-center justify-between mb-6 border-b pb-4">
-                        <div>
-                          <h4 className="text-xl font-black text-slate-800">
-                            Reviews
-                          </h4>
+                      <h4 className="text-xl font-black text-slate-800 mb-5">
+                        Cover Photo
+                      </h4>
 
-                          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
-                            Customer Reviews
-                          </p>
+                      {shopDetail?.coverPhoto ? (
+                        <img
+                          src={
+                            typeof shopDetail.coverPhoto === "object"
+                              ? shopDetail.coverPhoto.url
+                              : shopDetail.coverPhoto
+                          }
+                          alt="Business Cover"
+                          className="w-full h-64 rounded-2xl object-cover border border-slate-200"
+                        />
+                      ) : (
+                        <div className="w-full h-64 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
+                          Cover Photo Not Available
                         </div>
-
-                        <div className="text-right">
-                          <p className="text-2xl font-black text-indigo-600">
-                            4.5
-                          </p>
-
-                          <p className="text-[10px] text-slate-400 font-bold uppercase">
-                            Average Rating
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="space-y-4">
-                        {[
-                          {
-                            name: "Rahul Sharma",
-                            rating: 5,
-                            review:
-                              "Excellent service and very professional staff.",
-                            date: "18 Sep 2026",
-                          },
-                          {
-                            name: "Priya Verma",
-                            rating: 4,
-                            review:
-                              "Good experience. Service was completed on time.",
-                            date: "15 Sep 2026",
-                          },
-                          {
-                            name: "Amit Kumar",
-                            rating: 5,
-                            review:
-                              "Very helpful and quick response from the shop.",
-                            date: "11 Sep 2026",
-                          },
-                        ].map((review, index) => (
-                          <div
-                            key={index}
-                            className="border border-slate-100 rounded-2xl p-5 bg-slate-50"
-                          >
-                            <div className="flex items-start justify-between">
-                              <div>
-                                <p className="text-sm font-black text-slate-800">
-                                  {review.name}
-                                </p>
-
-                                <div className="flex items-center gap-1 mt-1">
-                                  {[1, 2, 3, 4, 5].map((star) => (
-                                    <span
-                                      key={star}
-                                      className={
-                                        star <= review.rating
-                                          ? "text-amber-400"
-                                          : "text-slate-300"
-                                      }
-                                    >
-                                      ★
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-
-                              <span className="text-[10px] font-bold text-slate-400">
-                                {review.date}
-                              </span>
-                            </div>
-
-                            <p className="text-sm text-slate-600 mt-3">
-                              {review.review}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
+                      )}
                     </div>
 
                     {/* ================= ALL SERVICES ================= */}
